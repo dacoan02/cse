@@ -24,7 +24,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const m = data as Meeting;
   const [agendaR, partsR, docsR, votesR, snapR, members, dirR] = await Promise.all([
     supabase.from("agenda_items").select("*").eq("meeting_id", id).order("position"),
-    supabase.from("meeting_participants").select("id,status,responded_at,profile_id,representative_id,representatives(full_name,classes(name))").eq("meeting_id", id),
+    supabase.from("meeting_participants").select("id,status,responded_at,profile_id,representative_id,delegate_name,response_note,representatives(full_name,classes(name))").eq("meeting_id", id),
     supabase.from("documents").select("*").eq("meeting_id", id).order("created_at"),
     supabase.from("votes").select("*").eq("meeting_id", id).order("starts_at"),
     supabase.from("meeting_attendance_snapshot").select("*").eq("meeting_id", id).order("full_name"),
@@ -110,9 +110,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div className="space-y-6">
           {me && open && <Card className="p-5">
             <h2 className="mb-3 text-base font-semibold">Prezența ta</h2>
-            <MyAttendance status={me.status} locked={false} confirm={A.setAttendanceAction.bind(null, id, "present")} decline={A.setAttendanceAction.bind(null, id, "absent")} />
+            <MyAttendance key={`${me.status}-${me.delegate_name}`} status={me.status} delegate={me.delegate_name} note={me.response_note} locked={false} respond={A.setAttendanceAction.bind(null, id)} />
           </Card>}
-          {me && !open && m.status === "held" && <Card className="p-5"><h2 className="mb-2 text-base font-semibold">Prezența ta</h2><Badge tone={ATTENDANCE_TONE[me.status]}>{ATTENDANCE_LABEL[me.status]}</Badge></Card>}
+          {me && !open && m.status === "held" && <Card className="p-5"><h2 className="mb-2 text-base font-semibold">Prezența ta</h2><Badge tone={ATTENDANCE_TONE[me.status]}>{ATTENDANCE_LABEL[me.status]}</Badge>{me.delegate_name && <p className="mt-2 text-sm">Delegat: <span className="font-medium">{me.delegate_name}</span></p>}</Card>}
           {showQuorum && <QuorumPanel total={m.q_total} required={m.q_required} present={m.q_present} absent={m.q_absent} pending={m.q_pending} met={m.q_met} final={m.status === "held"} />}
         </div>
       </div>
@@ -121,16 +121,17 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Card className="mt-6">
           <CardHeader title={m.status === "held" ? "Situația finală a prezenței" : "Participanți"} subtitle={m.status === "held" ? "Păstrată în arhivă la încheierea ședinței." : "Se actualizează în timp real."} />
           <Table>
-            <thead><tr><Th>Nr.</Th><Th>Nume</Th><Th>Clasa</Th><Th>Stare</Th>{open && (s.can("manage_attendance")) && <Th>Corectare (organizator)</Th>}</tr></thead>
+            <thead><tr><Th>Nr.</Th><Th>Nume</Th><Th>Clasa</Th><Th>Stare</Th><Th>Delegat</Th>{open && (s.can("manage_attendance")) && <Th>Corectare (organizator)</Th>}</tr></thead>
             <tbody>
               {(m.status === "held" && snap.length > 0
-                ? snap.map((p, i) => ({ key: p.id, i, name: p.full_name, cls: p.class_name, status: p.status, pid: null as string | null }))
-                : parts.map((p, i) => ({ key: p.id, i, name: p.representatives?.full_name ?? dir.get(p.profile_id)?.full_name ?? names[p.profile_id] ?? "—", cls: p.representatives?.classes?.name ?? dir.get(p.profile_id)?.class_name ?? "Conducere", status: p.status, pid: p.id as string }))
+                ? snap.map((p, i) => ({ key: p.id, i, name: p.full_name, cls: p.class_name, status: p.status, delegate: (p.delegate_name ?? null) as string | null, pid: null as string | null }))
+                : parts.map((p, i) => ({ key: p.id, i, name: p.representatives?.full_name ?? dir.get(p.profile_id)?.full_name ?? names[p.profile_id] ?? "—", cls: p.representatives?.classes?.name ?? dir.get(p.profile_id)?.class_name ?? "Conducere", status: p.status, delegate: (p.delegate_name ?? null) as string | null, pid: p.id as string }))
                   .sort((a, b) => a.name.localeCompare(b.name, "ro"))
               ).map((p, i) => (
                 <tr key={p.key}>
                   <Td className="tabular-nums text-muted">{i + 1}</Td><Td className="font-medium">{p.name}</Td><Td>{p.cls}</Td>
                   <Td><Badge tone={ATTENDANCE_TONE[p.status]}>{ATTENDANCE_LABEL[p.status]}</Badge></Td>
+                  <Td>{p.delegate ?? <span className="text-muted">—</span>}</Td>
                   {open && s.can("manage_attendance") && <Td>{p.pid && <CorrectAttendance present={A.setAttendanceForAction.bind(null, p.pid, "present")} absent={A.setAttendanceForAction.bind(null, p.pid, "absent")} reset={A.setAttendanceForAction.bind(null, p.pid, "no_response")} />}</Td>}
                 </tr>
               ))}

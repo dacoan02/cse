@@ -82,3 +82,33 @@ export function NewYearButton() {
     </ModalForm>
   );
 }
+
+export interface DualCandidate { profileId: string; name: string; className: string | null; role: string; altRole: string | null }
+
+export function DualProfileButton({ candidates }: { candidates: DualCandidate[] }) {
+  const free = candidates.filter((c) => c.role === "reprezentant" && !c.altRole);
+  return (
+    <ModalForm trigger="Acordă un al doilea profil" title="Dublă funcție" submitLabel="Acordă profilul" action={async (fd) => S.setDualProfileAction(String(fd.get("profile") ?? ""), fd)}
+      description="Persoana rămâne reprezentantul clasei și primește în plus o funcție din conducere. Poate trece oricând de la un profil la celălalt din meniul din stânga.">
+      <Field label="Persoana (reprezentant cu cont)" htmlFor="dp-p" required>
+        <Select id="dp-p" name="profile" required defaultValue="">
+          <option value="" disabled>Alege reprezentantul…</option>
+          {free.map((c) => <option key={c.profileId} value={c.profileId}>{c.name}{c.className ? ` (${c.className})` : ""}</option>)}
+        </Select>
+      </Field>
+      <Field label="Al doilea profil" htmlFor="dp-r" required hint="Drepturile suplimentare ale funcției se configurează din lista „Conducere” după ce persoana trece pe acel profil.">
+        <Select id="dp-r" name="alt_role" defaultValue="vicepresedinte"><option value="vicepresedinte">Vicepreședinte</option><option value="secretar">Secretar executiv</option></Select>
+      </Field>
+    </ModalForm>
+  );
+}
+
+export function DualProfileRow({ c, activeLabel, altLabel }: { c: DualCandidate; activeLabel: string; altLabel: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
+      <div><p className="font-medium">{c.name}{c.className ? ` · ${c.className}` : ""}</p><p className="text-xs text-muted">Profil activ acum: {activeLabel} · Celălalt profil: {altLabel}</p></div>
+      <ConfirmAction size="sm" triggerVariant="ghost" action={S.removeDualProfileAction.bind(null, c.profileId)} title="Retrage al doilea profil"
+        description={`${c.name} va rămâne doar cu profilul activ acum (${activeLabel}). Clasa și istoricul rămân neschimbate.`} confirmLabel="Retrage profilul">Retrage al doilea profil</ConfirmAction>
+    </div>
+  );
+}

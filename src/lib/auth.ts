@@ -14,6 +14,8 @@ export interface Session {
   isPresident: boolean;
   isLeadership: boolean;
   isObserver: boolean;
+  /** Al doilea profil al persoanei (dublă funcție), dacă există. */
+  altRole: Profile["alt_role"] | null;
   /** Conducere sau observator: vede cvorumul, prezențele și situația ședințelor. */
   canFollow: boolean;
   can: (perm: Perm) => boolean;
@@ -45,6 +47,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
     isPresident: p.role === "presedinte",
     isLeadership: isLeadership(p.role),
     isObserver: isObserver(p.role),
+    altRole: p.alt_role ?? null,
     canFollow: isLeadership(p.role) || isObserver(p.role),
     can: (perm: Perm) => hasPerm(p, perm),
   };

@@ -12,7 +12,7 @@ export interface Institution {
 }
 export interface SchoolYear { id: string; institution_id: string; label: string; starts_on: string | null; ends_on: string | null; is_current: boolean; archived_at: string | null }
 export interface Profile {
-  id: string; institution_id: string; full_name: string; email: string | null; role: Role;
+  id: string; institution_id: string; full_name: string; email: string | null; role: Role; alt_role?: Role | null;
   is_active: boolean; permissions: Partial<Record<Perm, boolean>>; created_at: string;
 }
 export interface ClassRow { id: string; name: string; school_year_id: string; is_demo: boolean }

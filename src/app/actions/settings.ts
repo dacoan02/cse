@@ -110,3 +110,31 @@ export async function seedDemoAction(): Promise<ActionResult> {
 export async function clearDemoAction(): Promise<ActionResult> {
   return runAction(async ({ supabase }) => { const { error } = await supabase.rpc("clear_demo_data"); if (error) throw new Error(error.message); return { ok: true, message: "Datele demonstrative au fost șterse." }; });
 }
+
+/** Președintele acordă (sau retrage) al doilea profil unei persoane care este și reprezentant al unei clase. */
+export async function setDualProfileAction(profileId: string, fd: FormData): Promise<ActionResult> {
+  return runAction(async ({ supabase, session }) => {
+    needPresident(session);
+    const alt = str(fd, "alt_role");
+    if (alt && !["secretar", "vicepresedinte", "reprezentant"].includes(alt)) throw new ActionError("Rol invalid.");
+    const { error } = await supabase.rpc("set_dual_profile", { p_profile: profileId, p_alt: alt || null });
+    if (error) throw new Error(error.message);
+    return { ok: true, message: alt ? "Al doilea profil a fost acordat." : "Al doilea profil a fost retras." };
+  });
+}
+export async function removeDualProfileAction(profileId: string): Promise<ActionResult> {
+  return runAction(async ({ supabase, session }) => {
+    needPresident(session);
+    const { error } = await supabase.rpc("set_dual_profile", { p_profile: profileId, p_alt: null });
+    if (error) throw new Error(error.message);
+    return { ok: true, message: "Al doilea profil a fost retras." };
+  });
+}
+/** Utilizatorul cu dublă funcție trece la celălalt profil. */
+export async function switchProfileAction(): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => {
+    const { error } = await supabase.rpc("switch_profile");
+    if (error) throw new Error(error.message);
+    return { ok: true, message: "Ai trecut la celălalt profil.", redirectTo: "/dashboard" };
+  });
+}

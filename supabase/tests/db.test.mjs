@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -336,6 +336,66 @@ ok("directorul vede votul și rezultatele (tally)", (await q("select 1 from vote
 ok("directorul nu poate vota", !!(await fails("select cast_vote($1,(select id from vote_options where vote_id=$1 limit 1))", [vid])));
 await asAdmin();
 ok("observatorii nu primesc notificări de tip conducere", (await q("select count(*)::int n from notifications where user_id in ($1,$2) and type='announcement'", [U.dir, U.cons]))[0].n === 0);
+
+// ---------- Delegați la ședințe și dublu profil (006) ----------
+console.log("Delegați și dublu profil");
+await asUser(U.pres);
+const [dm] = await q("insert into meetings (title, starts_at, location, reason) values ('Ședință delegați', now() + interval '5 days', 'Sala 2', 'Test') returning id");
+await q("select set_meeting_recipients($1, false, $2, '{}')", [dm.id, [repIds[0], repIds[1]]]);
+await q("select publish_meeting($1)", [dm.id]);
+await asUser(U.rep1);
+ok("delegatul trebuie să aibă cel puțin 2 caractere", !!(await fails("select set_attendance($1,'absent','A')", [dm.id])));
+await q("select set_attendance($1,'absent','Ion Popescu','Are olimpiadă')", [dm.id]);
+let dp = (await q("select status, delegate_name, response_note from meeting_participants where meeting_id=$1 and profile_id=$2", [dm.id, U.rep1]))[0];
+ok("absent cu delegat: se salvează starea, delegatul și nota", dp.status === "absent" && dp.delegate_name === "Ion Popescu" && dp.response_note === "Are olimpiadă");
+await asUser(U.rep2);
+await q("select set_attendance($1,'present','  Maria Ionescu  ')", [dm.id]);
+dp = (await q("select status, delegate_name from meeting_participants where meeting_id=$1 and profile_id=$2", [dm.id, U.rep2]))[0];
+ok("prezent cu delegat adițional: numele se curăță de spații", dp.status === "present" && dp.delegate_name === "Maria Ionescu");
+await asUser(U.pres);
+let [dmm] = await q("select q_present, q_absent from meetings where id=$1", [dm.id]);
+ok("delegații NU modifică cvorumul: 1 prezent, 1 absent", dmm.q_present === 1 && dmm.q_absent === 1);
+ok("jurnalul de audit consemnează delegatul", (await q("select 1 from audit_log where action='attendance.updated' and details->>'delegat'='Ion Popescu'")).length === 1);
+await asUser(U.rep2);
+await q("select set_attendance($1,'present')", [dm.id]);
+ok("răspunsul fără delegat șterge delegatul anterior", (await q("select delegate_name from meeting_participants where meeting_id=$1 and profile_id=$2", [dm.id, U.rep2]))[0].delegate_name === null);
+
+// dublu profil
+await asUser(U.rep1);
+ok("reprezentantul nu își poate acorda singur un al doilea profil", !!(await fails("select set_dual_profile($1,'vicepresedinte')", [U.rep1])));
+ok("reprezentantul nu poate scrie direct alt_role", !!(await fails("update profiles set alt_role='vicepresedinte' where id=$1", [U.rep1])));
+ok("fără al doilea profil, switch_profile este refuzat", !!(await fails("select switch_profile()")));
+await asUser(U.pres);
+ok("combinație invalidă: vicepreședinte fără clasă nu primește rolul de reprezentant", !!(await fails("select set_dual_profile($1,'reprezentant')", [U.vp])));
+ok("președintele nu poate avea dublu profil", !!(await fails("select set_dual_profile($1,'reprezentant')", [U.pres])));
+ok("reprezentant + director este refuzat", !!(await fails("select set_dual_profile($1,'director')", [U.rep1])));
+await q("select set_dual_profile($1,'vicepresedinte')", [U.rep1]);
+let pr = (await q("select role, alt_role from profiles where id=$1", [U.rep1]))[0];
+ok("președintele acordă reprezentantului al doilea profil (vicepreședinte)", pr.role === "reprezentant" && pr.alt_role === "vicepresedinte");
+const [{ create_vote: cvid }] = await q(
+  `select create_vote(jsonb_build_object('title','Vot conducere','question','Ok?','vote_type','da_nu_abtinere','is_secret', false, 'show_interim', true,
+     'starts_at', now() - interval '1 minute', 'ends_at', now() + interval '1 day', 'eligible_scope','conducere'))`);
+ok("votul pentru conducere îl include și pe reprezentantul cu al doilea profil de vicepreședinte",
+  (await q("select 1 from vote_eligible where vote_id=$1 and profile_id=$2", [cvid, U.rep1])).length === 1);
+await asUser(U.rep1);
+ok("profilul activ de reprezentant nu are drepturi de conducere", (await q("select has_perm('view_feedback') a, is_leadership() b"))[0].a === false);
+const [{ switch_profile: sw }] = await q("select switch_profile()");
+pr = (await q("select role, alt_role from profiles where id=$1", [U.rep1]))[0];
+ok("trecerea la profilul de vicepreședinte schimbă rolul activ", sw === "vicepresedinte" && pr.role === "vicepresedinte" && pr.alt_role === "reprezentant");
+ok("ca vicepreședinte are drepturile rolului", (await q("select has_perm('view_feedback') a, is_leadership() b"))[0].b === true);
+await q("select set_attendance($1,'present')", [dm.id]);
+ok("își poate confirma prezența și ca vicepreședinte (rămâne reprezentant al clasei)", (await q("select status from meeting_participants where meeting_id=$1 and profile_id=$2", [dm.id, U.rep1]))[0].status === "present");
+ok("nu își poate modifica rolul direct", !!(await fails("update profiles set role='presedinte' where id=$1", [U.rep1])));
+await q("select switch_profile()");
+ok("trecerea înapoi restabilește profilul de reprezentant", (await q("select role from profiles where id=$1", [U.rep1]))[0].role === "reprezentant");
+await asUser(U.pres);
+await q("select set_dual_profile($1,null)", [U.rep1]);
+ok("președintele poate retrage al doilea profil", (await q("select alt_role from profiles where id=$1", [U.rep1]))[0].alt_role === null);
+await asUser(U.rep2);
+await q("select set_attendance($1,'absent','Ana Pop')", [dm.id]);
+await asUser(U.pres);
+await q("select finish_meeting($1, null, null)", [dm.id]);
+ok("situația finală păstrează delegatul", (await q("select s.delegate_name from meeting_attendance_snapshot s join representatives r on r.id=s.representative_id where s.meeting_id=$1 and r.id=$2", [dm.id, repIds[1]]))[0].delegate_name === "Ana Pop");
 
 // ---------- Anul școlar nou ----------
 await asUser(U.pres);

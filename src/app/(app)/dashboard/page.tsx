@@ -50,8 +50,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const myParts = (myPartR.data ?? []) as any[];
   const myPresent = myParts.filter((p) => p.status === "present" || p.status === "present_by_organizer").length;
   const myAbsent = myParts.filter((p) => p.status === "absent").length;
-  let myStatus: string | null = null;
-  if (next) { const { data } = await supabase.from("meeting_participants").select("status").eq("meeting_id", next.id).eq("profile_id", s.userId).maybeSingle(); myStatus = data?.status ?? null; }
+  let myStatus: string | null = null; let myDelegate: string | null = null; let myNote: string | null = null;
+  if (next) { const { data } = await supabase.from("meeting_participants").select("status,delegate_name,response_note").eq("meeting_id", next.id).eq("profile_id", s.userId).maybeSingle(); myStatus = data?.status ?? null; myDelegate = data?.delegate_name ?? null; myNote = data?.response_note ?? null; }
   const hour = new Date().getHours();
 
   return (
@@ -85,7 +85,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><QuorumBadge met={next.q_met} large /><span className="text-sm text-muted">{next.q_present} prezenți · {next.q_required} necesari · {next.q_total} reprezentanți activi</span></div>
                   <ProgressBar value={pct(next.q_present, next.q_total)} label="Prezență confirmată" tone={next.q_met ? "ok" : "warn"} />
                   <p className="mt-2 text-xs text-muted">{next.q_present} confirmați · {next.q_absent} absenți · {next.q_pending} nu au răspuns</p></div>}
-                {myStatus && <MyAttendance status={myStatus} locked={false} confirm={setAttendanceAction.bind(null, next.id, "present")} decline={setAttendanceAction.bind(null, next.id, "absent")} />}
+                {myStatus && <MyAttendance key={`${next.id}-${myStatus}-${myDelegate}`} status={myStatus} delegate={myDelegate} note={myNote} locked={false} respond={setAttendanceAction.bind(null, next.id)} />}
               </div>) : <div className="p-5"><EmptyState title="Nicio ședință programată" description={s.can("manage_meetings") ? "Programează următoarea ședință." : "Vei fi notificat când este convocată o ședință."} action={s.can("manage_meetings") ? <Link href="/sedinte/nou" className={buttonClass()}>Programează o ședință</Link> : undefined} /></div>}
           </Card>
 

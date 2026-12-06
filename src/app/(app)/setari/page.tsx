@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, CardHeader, Field, Input, PageHeader } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ActionButton, ConfirmAction } from "@/components/confirm-action";
-import { IdentityForm, InviteLeaderButton, LeaderRow, NewYearButton, RemindersForm } from "@/components/settings-controls";
+import { DualProfileButton, DualProfileRow, IdentityForm, InviteLeaderButton, LeaderRow, NewYearButton, RemindersForm, type DualCandidate } from "@/components/settings-controls";
 import { clearDemoAction, seedDemoAction, signOutOthersAction, updateProfileAction } from "@/app/actions/settings";
 import { updatePasswordAction } from "@/app/actions/auth";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -20,6 +20,18 @@ export default async function Page() {
     s.isPresident ? supabase.from("school_years").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
   ]);
   const hasDemo = (demoCount ?? 0) > 0;
+  let dual: DualCandidate[] = [];
+  if (s.isPresident) {
+    const { data: reps } = await supabase.from("representatives").select("profile_id,full_name,classes(name)").eq("status", "active").not("profile_id", "is", null);
+    const ids = ((reps ?? []) as any[]).map((r) => r.profile_id as string);
+    const { data: profs } = ids.length ? await supabase.from("profiles").select("id,role,alt_role").in("id", ids) : { data: [] };
+    const byId = new Map(((profs ?? []) as any[]).map((p) => [p.id as string, p]));
+    dual = ((reps ?? []) as any[]).filter((r) => byId.has(r.profile_id)).map((r) => ({
+      profileId: r.profile_id as string, name: r.full_name as string, className: r.classes?.name ?? null,
+      role: byId.get(r.profile_id).role as string, altRole: (byId.get(r.profile_id).alt_role ?? null) as string | null,
+    })).sort((a, b) => a.name.localeCompare(b.name, "ro"));
+  }
+  const dualActive = dual.filter((c) => c.altRole);
   return (
     <>
       <PageHeader title="Setări" description="Contul tău și, pentru președinte, configurarea spațiului digital al Consiliului." />
@@ -58,6 +70,12 @@ export default async function Page() {
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
               <div><p className="font-medium">{p.full_name} {!p.is_active && <Badge tone="bad">dezactivat</Badge>}</p><p className="text-xs text-muted">{ROLE_LABEL[p.role]} · {p.email}</p></div>
               {s.isPresident && <LeaderRow p={p} isSelf={p.id === s.userId} />}</li>))}</ul>
+        </Card>}
+
+        {s.isPresident && <Card className="lg:col-span-2">
+          <CardHeader title="Dublă funcție" subtitle="Reprezentanți care sunt și vicepreședinți sau secretari. Își aleg singuri profilul activ din meniul din stânga." action={<DualProfileButton candidates={dual} />} />
+          {dualActive.length === 0 ? <p className="p-5 text-sm text-muted">Nicio persoană nu are încă un al doilea profil.</p>
+            : <div className="divide-y divide-line">{dualActive.map((c) => <DualProfileRow key={c.profileId} c={c} activeLabel={ROLE_LABEL[c.role]} altLabel={ROLE_LABEL[c.altRole as string]} />)}</div>}
         </Card>}
 
         {s.isPresident && <>

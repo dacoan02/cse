@@ -1,23 +1,29 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import {
   LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, FolderKanban, Megaphone, FileText,
-  BarChart3, ShieldAlert, History, Settings, Bell, Menu, X, Sun, Moon, LogOut, Landmark,
+  BarChart3, ShieldAlert, History, Settings, Bell, Menu, X, Sun, Moon, LogOut, Landmark, ArrowLeftRight,
 } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { useToast } from "@/components/toast";
+import { switchProfileAction } from "@/app/actions/settings";
 
 const ICONS = { LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, FolderKanban, Megaphone, FileText, BarChart3, ShieldAlert, History, Settings };
 export interface NavItem { href: string; label: string; icon: keyof typeof ICONS }
 
-export function AppShell({ nav, userName, roleLabel, councilName, institutionName, unread, userId, logo, children }: {
-  nav: NavItem[]; userName: string; roleLabel: string; councilName: string; institutionName: string; unread: number; userId: string; logo?: string | null; children: ReactNode;
+export function AppShell({ nav, userName, roleLabel, altRoleLabel, councilName, institutionName, unread, userId, logo, children }: {
+  nav: NavItem[]; userName: string; roleLabel: string; altRoleLabel?: string | null; councilName: string; institutionName: string; unread: number; userId: string; logo?: string | null; children: ReactNode;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useState(false);
+  const [switching, startSwitch] = useTransition();
+  const router = useRouter();
+  const toast = useToast();
   useEffect(() => { setDark(document.documentElement.classList.contains("dark")); }, []);
   useEffect(() => { setOpen(false); }, [pathname]);
 
@@ -52,6 +58,18 @@ export function AppShell({ nav, userName, roleLabel, councilName, institutionNam
         })}
       </ul>
       <div className="border-t border-ink/10 p-3">
+        {altRoleLabel && (
+          <button type="button" disabled={switching} aria-label={`Treci la profilul ${altRoleLabel}`}
+            onClick={() => startSwitch(async () => {
+              const r = await switchProfileAction().catch(() => ({ ok: false as const, error: "Eroare de conexiune. Încearcă din nou." }));
+              if (r.ok) { toast.success(`Profil activ: ${altRoleLabel}.`); router.push("/dashboard"); router.refresh(); }
+              else toast.error(r.error);
+            })}
+            className="btn-glass mb-2 flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-xs font-medium disabled:opacity-60">
+            <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="min-w-0"><span className="block text-muted">Profil activ: {roleLabel}</span><span className="block truncate">{switching ? "Se schimbă…" : `Treci la ${altRoleLabel}`}</span></span>
+          </button>
+        )}
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">
           <Avatar name={userName} />
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{userName}</p><p className="truncate text-xs text-muted">{roleLabel}</p></div>

@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const color = s.institution.primary_color;
   return (
     <div style={{ "--brand": color } as CSSProperties}>
-      <AppShell nav={nav.filter(Boolean) as NavItem[]} userName={s.profile.full_name} roleLabel={ROLE_LABEL[s.profile.role]}
+      <AppShell nav={nav.filter(Boolean) as NavItem[]} userName={s.profile.full_name} roleLabel={ROLE_LABEL[s.profile.role]} altRoleLabel={s.altRole ? ROLE_LABEL[s.altRole] : null}
         councilName={s.institution.council_name} institutionName={s.institution.name} unread={count ?? 0} userId={s.userId} logo={s.institution.logo_path}>
         {!s.year && <div className="mb-4"><Alert tone="warn">Nu există un an școlar activ. Președintele trebuie să configureze unul din Setări.</Alert></div>}
         {children}

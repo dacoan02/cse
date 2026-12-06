@@ -78,10 +78,16 @@ export async function archiveMeetingAction(id: string, archived: boolean): Promi
 export async function deleteDraftMeetingAction(id: string): Promise<ActionResult> {
   return runAction(async ({ supabase }) => { changed(await supabase.from("meetings").delete().eq("id", id).eq("status", "draft").select("id")); return { ok: true, message: "Ciorna a fost ștearsă.", redirectTo: "/sedinte" }; });
 }
-export async function setAttendanceAction(meetingId: string, status: "present" | "absent"): Promise<ActionResult> {
+export async function setAttendanceAction(meetingId: string, status: "present" | "absent", delegate = "", note = ""): Promise<ActionResult> {
   return runAction(async ({ supabase }) => {
-    await rpc(supabase, "set_attendance", { p_meeting: meetingId, p_status: status });
-    return { ok: true, message: status === "present" ? "Prezența ta a fost confirmată." : "Absența ta a fost înregistrată." };
+    if (status !== "present" && status !== "absent") throw new ActionError("Alege dacă vii sau nu.");
+    const d = delegate.trim();
+    if (d && d.length < 2) throw new ActionError("Numele delegatului trebuie să aibă cel puțin 2 caractere.");
+    if (d.length > 100) throw new ActionError("Numele delegatului este prea lung (maximum 100 de caractere).");
+    if (note.trim().length > 300) throw new ActionError("Nota poate avea cel mult 300 de caractere.");
+    await rpc(supabase, "set_attendance", { p_meeting: meetingId, p_status: status, p_delegate: d || null, p_note: note.trim() || null });
+    const base = status === "present" ? "Prezența ta a fost confirmată" : "Absența ta a fost înregistrată";
+    return { ok: true, message: d ? `${base}, cu delegat: ${d}.` : `${base}.` };
   });
 }
 export async function setAttendanceForAction(participantId: string, status: "present" | "absent" | "no_response"): Promise<ActionResult> {
