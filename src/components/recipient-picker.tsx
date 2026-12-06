@@ -14,7 +14,7 @@ export function RecipientPicker({ reps, leaders, selectedReps, selectedProfiles 
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); setter(n); };
   const total = r.size + p.size;
   return (
-    <fieldset className="space-y-3 rounded-xl border border-line p-4">
+    <fieldset className="space-y-3 glass rounded-2xl p-4">
       <legend className="px-1 text-sm font-medium">Destinatari <span className="font-normal text-muted">({total} selectați)</span></legend>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" onClick={() => setR(new Set(reps.map((x) => x.id)))}>Toată Adunarea Generală</Button>

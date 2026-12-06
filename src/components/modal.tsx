@@ -17,10 +17,10 @@ export function Modal({ open, onClose, title, description, children, wide }: {
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className={`m-auto w-[calc(100%-2rem)] ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl border border-line bg-surface p-0 shadow-2xl`}>
+      className={`m-auto w-[calc(100%-2rem)] ${wide ? "max-w-3xl" : "max-w-lg"} glass-strong rounded-3xl p-0`}>
       {open && (
         <div className="max-h-[85vh] overflow-y-auto">
-          <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-surface px-5 py-4">
+          <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-ink/10 bg-white/30 px-5 py-4 backdrop-blur-xl dark:bg-white/5">
             <div><h2 className="text-lg font-semibold">{title}</h2>{description && <p className="mt-0.5 text-sm text-muted">{description}</p>}</div>
             <button aria-label="Închide" onClick={onClose} className="rounded-md p-1 text-muted hover:bg-surface2 hover:text-ink"><X className="h-5 w-5" /></button>
           </div>

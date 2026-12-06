@@ -8,15 +8,15 @@ export function cn(...parts: (string | false | null | undefined)[]) {
 /* ---------------- Butoane ---------------- */
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "success";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:brightness-110 shadow-sm",
-  secondary: "bg-surface text-ink border border-line hover:bg-surface2",
+  primary: "btn-primary bg-brand text-white hover:brightness-110 active:scale-[.98]",
+  secondary: "btn-glass text-ink hover:brightness-105 active:scale-[.98]",
   ghost: "text-ink hover:bg-surface2",
-  danger: "bg-bad text-white hover:brightness-110",
-  success: "bg-ok text-white hover:brightness-110",
+  danger: "btn-primary bg-bad text-white hover:brightness-110 active:scale-[.98]",
+  success: "btn-primary bg-ok text-white hover:brightness-110 active:scale-[.98]",
 };
 export function buttonClass(variant: Variant = "primary", size: "sm" | "md" = "md", extra?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer",
+    "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer",
     size === "sm" ? "px-2.5 py-1.5 text-sm" : "px-4 py-2 text-sm",
     VARIANTS[variant], extra,
   );
@@ -29,11 +29,11 @@ export function Button({ variant = "primary", size = "md", href, className, ...p
 
 /* ---------------- Carduri și structură ---------------- */
 export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} className={cn("rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]", className)} />;
+  return <div {...props} className={cn("glass min-w-0 rounded-2xl", className)} />;
 }
 export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+    <div className="flex items-start justify-between gap-3 border-b border-ink/10 px-5 py-4">
       <div><h2 className="text-base font-semibold text-ink">{title}</h2>{subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}</div>
       {action}
     </div>
@@ -61,7 +61,7 @@ export function Stat({ label, value, hint, icon }: { label: string; value: React
 }
 export function EmptyState({ title, description, action, icon }: { title: string; description?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-ink/20 bg-white/20 px-6 py-12 text-center">
       {icon && <div className="mb-3 text-muted">{icon}</div>}
       <p className="font-medium text-ink">{title}</p>
       {description && <p className="mt-1 max-w-md text-sm text-muted">{description}</p>}
@@ -71,10 +71,10 @@ export function EmptyState({ title, description, action, icon }: { title: string
 }
 export function Alert({ tone = "info", children, title }: { tone?: "info" | "warn" | "error" | "success"; children: ReactNode; title?: string }) {
   const tones = {
-    info: "border-brand/30 bg-brand/5", warn: "border-warn/40 bg-warn/10", error: "border-bad/40 bg-bad/10", success: "border-ok/40 bg-ok/10",
+    info: "!border-brand/30", warn: "!border-warn/45", error: "!border-bad/45", success: "!border-ok/40",
   };
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-lg border px-4 py-3 text-sm", tones[tone])}>
+    <div role={tone === "error" ? "alert" : "status"} className={cn("glass rounded-xl px-4 py-3 text-sm", tones[tone])}>
       {title && <p className="font-medium">{title}</p>}<div className={title ? "mt-0.5 text-muted" : ""}>{children}</div>
     </div>
   );
@@ -99,7 +99,7 @@ export function ProgressBar({ value, label, tone = "brand" }: { value: number; l
   const color = { brand: "bg-brand", ok: "bg-ok", warn: "bg-warn", bad: "bg-bad" }[tone];
   return (
     <div role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} aria-label={label ?? "Progres"}
-      className="h-2 w-full overflow-hidden rounded-full bg-surface2">
+      className="h-2 w-full overflow-hidden rounded-full bg-surface2 shadow-[inset_0_1px_2px_rgb(15_23_42/.15)]">
       <div className={cn("h-full rounded-full transition-all", color)} style={{ width: `${v}%` }} />
     </div>
   );
@@ -117,14 +117,14 @@ export function Table({ children, className }: { children: ReactNode; className?
   return <div className={cn("overflow-x-auto", className)}><table className="w-full min-w-[640px] text-left text-sm">{children}</table></div>;
 }
 export function Th({ className, ...props }: ComponentProps<"th">) {
-  return <th {...props} scope="col" className={cn("whitespace-nowrap border-b border-line bg-surface2/60 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted", className)} />;
+  return <th {...props} scope="col" className={cn("whitespace-nowrap border-b border-ink/10 bg-surface2 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted", className)} />;
 }
 export function Td({ className, ...props }: ComponentProps<"td">) {
-  return <td {...props} className={cn("border-b border-line px-4 py-3 align-middle", className)} />;
+  return <td {...props} className={cn("border-b border-ink/10 px-4 py-3 align-middle", className)} />;
 }
 
 /* ---------------- Câmpuri de formular ---------------- */
-const inputBase = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60";
+const inputBase = "glass-field w-full rounded-xl px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-60";
 export function Field({ label, hint, required, children, htmlFor, className }: { label: string; hint?: string; required?: boolean; children: ReactNode; htmlFor?: string; className?: string }) {
   return (
     <div className={cn("space-y-1.5", className)}>
