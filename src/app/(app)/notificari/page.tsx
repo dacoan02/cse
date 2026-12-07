@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { ActionButton } from "@/components/confirm-action";
 import { NotificationItem } from "@/components/notification-item";
+import { PushPrompt } from "@/components/push-controls";
 import { markAllRead } from "@/app/actions/notifications";
 import type { NotificationRow } from "@/lib/types";
 
@@ -24,6 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
           <Link href={archived ? "/notificari" : "/notificari?vezi=arhivate"} className={buttonClass("secondary")}>{archived ? "Vezi active" : "Vezi arhiva"}</Link>
           {!archived && rows.some((r) => !r.is_read) && <ActionButton variant="secondary" action={markAllRead}>Marchează toate ca citite</ActionButton>}
         </>} />
+      <PushPrompt />
       {rows.length === 0 ? <EmptyState icon={<Bell className="h-8 w-8" />} title={archived ? "Nicio notificare arhivată" : "Nu ai notificări"} description="Vei fi anunțat aici când apar ședințe, voturi, anunțuri sau schimbări importante." />
         : <Card><ul className="divide-y divide-line">{rows.map((n) => <NotificationItem key={n.id} n={n} />)}</ul></Card>}
     </>

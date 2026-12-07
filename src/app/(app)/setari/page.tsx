@@ -6,6 +6,7 @@ import { ActionButton, ConfirmAction } from "@/components/confirm-action";
 import { DualProfileButton, DualProfileRow, IdentityForm, InviteLeaderButton, LeaderRow, NewYearButton, RemindersForm, type DualCandidate } from "@/components/settings-controls";
 import { clearDemoAction, seedDemoAction, signOutOthersAction, updateProfileAction } from "@/app/actions/settings";
 import { updatePasswordAction } from "@/app/actions/auth";
+import { PushSettings } from "@/components/push-controls";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { Profile } from "@/lib/types";
 
@@ -56,6 +57,8 @@ export default async function Page() {
             <div className="flex flex-wrap gap-2"><ConfirmAction action={signOutOthersAction} title="Închide celelalte sesiuni" description="Vei rămâne conectat doar pe acest dispozitiv." confirmLabel="Închide sesiunile" variant="primary">Deconectează celelalte dispozitive</ConfirmAction>
               <a href="/auth/signout" className="inline-flex items-center rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-surface2">Deconectează-mă</a></div></div>
         </Card>
+
+        <Card className="lg:col-span-2"><CardHeader title="Notificări pe telefon" subtitle="Notificări push, chiar și când aplicația este închisă" /><PushSettings /></Card>
 
         {s.isPresident && <>
           <Card className="lg:col-span-2"><CardHeader title="Identitatea vizuală" subtitle="Numele instituției, denumirea consiliului, anul școlar, culoarea și logo-ul" />

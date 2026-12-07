@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { avg } from "@/lib/stats";
 import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader, ProgressBar, QuorumBadge, Stat, buttonClass } from "@/components/ui";
 import { MyAttendance } from "@/components/attendance-controls";
+import { PushPrompt } from "@/components/push-controls";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { ATTENDANCE_LABEL, MEETING_TYPE_LABEL, ROLE_LABEL } from "@/lib/labels";
 import { ATTENDANCE_TONE } from "@/lib/tones";
@@ -58,6 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     <>
       <RealtimeRefresh tables={["meetings", "votes", "feedback_items", "announcements"]} />
       <PageHeader title={`${hour < 12 ? "Bună dimineața" : hour < 18 ? "Bună ziua" : "Bună seara"}, ${s.profile.full_name.split(" ")[0]}`} description={`${ROLE_LABEL[s.profile.role]} · ${s.institution.council_name}${s.year ? ` · ${s.year.label}` : ""}`} />
+      <PushPrompt />
       {acces === "refuzat" && <div className="mb-4"><Alert tone="warn">Nu ai acces la pagina solicitată.</Alert></div>}
 
       {s.isPresident && (
