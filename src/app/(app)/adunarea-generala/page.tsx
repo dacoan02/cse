@@ -1,3 +1,4 @@
+import { compareClass } from "@/lib/sort";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { requireNotObserver } from "@/lib/auth";
@@ -35,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     .filter((r) => !q || r.full_name.toLowerCase().includes(q) || r.class_name.toLowerCase().includes(q))
     .filter((r) => !sp.clasa || r.class_id === sp.clasa)
     .filter((r) => !sp.stare || r.status === sp.stare)
-    .sort((a, b) => sp.sort === "clasa" ? a.class_name.localeCompare(b.class_name, "ro", { numeric: true }) || a.full_name.localeCompare(b.full_name, "ro") : a.full_name.localeCompare(b.full_name, "ro"));
+    .sort((a, b) => sp.sort === "nume" ? a.full_name.localeCompare(b.full_name, "ro") : compareClass(a.class_name, b.class_name) || a.full_name.localeCompare(b.full_name, "ro"));
   const classCount = classes.map((c) => ({ ...c, count: rows.filter((r) => r.class_id === c.id && r.status === "active").length }));
 
   return (
@@ -55,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
         {s.isLeadership && <div><label className="mb-1 block text-xs font-medium text-muted" htmlFor="stare">Statut</label>
           <Select id="stare" name="stare" defaultValue={sp.stare ?? ""}><option value="">Toate</option>{Object.entries(REP_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>}
         <div><label className="mb-1 block text-xs font-medium text-muted" htmlFor="sort">Sortare</label>
-          <Select id="sort" name="sort" defaultValue={sp.sort ?? "nume"}><option value="nume">Alfabetic</option><option value="clasa">După clasă</option></Select></div>
+          <Select id="sort" name="sort" defaultValue={sp.sort ?? "clasa"}><option value="clasa">După clasă</option><option value="nume">Alfabetic</option></Select></div>
         <Button type="submit" variant="secondary">Aplică</Button>
         {(sp.q || sp.clasa || sp.stare) && <Link href="/adunarea-generala" className="py-2 text-sm text-brand hover:underline">Resetează</Link>}
       </form>

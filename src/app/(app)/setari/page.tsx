@@ -1,3 +1,4 @@
+import { compareClass } from "@/lib/sort";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, CardHeader, Field, Input, PageHeader } from "@/components/ui";
@@ -30,7 +31,7 @@ export default async function Page() {
     dual = ((reps ?? []) as any[]).filter((r) => byId.has(r.profile_id)).map((r) => ({
       profileId: r.profile_id as string, name: r.full_name as string, className: r.classes?.name ?? null,
       role: byId.get(r.profile_id).role as string, altRole: (byId.get(r.profile_id).alt_role ?? null) as string | null,
-    })).sort((a, b) => a.name.localeCompare(b.name, "ro"));
+    })).sort((a, b) => compareClass(a.className, b.className) || a.name.localeCompare(b.name, "ro"));
   }
   const dualActive = dual.filter((c) => c.altRole);
   return (

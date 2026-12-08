@@ -93,6 +93,10 @@ export async function setAttendanceAction(meetingId: string, status: "present" |
 export async function setAttendanceForAction(participantId: string, status: "present" | "absent" | "no_response"): Promise<ActionResult> {
   return runAction(async ({ supabase }) => { await rpc(supabase, "set_attendance_for", { p_participant: participantId, p_status: status }); return { ok: true, message: "Evidența prezenței a fost actualizată." }; });
 }
+/** Corectarea prezenței într-o ședință deja încheiată (situația finală din arhivă). */
+export async function setAttendanceHeldAction(snapshotId: string, status: "present" | "absent" | "no_response"): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => { await rpc(supabase, "set_attendance_held", { p_snapshot: snapshotId, p_status: status }); return { ok: true, message: "Prezența a fost corectată. Modificarea este înregistrată în jurnal." }; });
+}
 export async function saveAgendaAction(meetingId: string, fd: FormData): Promise<ActionResult> {
   return runAction(async ({ supabase }) => {
     const agenda = str(fd, "agenda").split("\n").map((l) => l.trim()).filter(Boolean);

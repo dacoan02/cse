@@ -1,11 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ClassRow } from "@/lib/types";
+import { compareClass } from "@/lib/sort";
 
 export async function getClasses(supabase: SupabaseClient, yearId: string | undefined): Promise<ClassRow[]> {
   if (!yearId) return [];
   const { data } = await supabase.from("classes").select("*").eq("school_year_id", yearId).order("name");
-  return (data ?? []) as ClassRow[];
+  return ((data ?? []) as ClassRow[]).sort((a, b) => compareClass(a.name, b.name));
 }
 
 /** Nume + rol pentru toți membrii activi (atribuiri, autori). */

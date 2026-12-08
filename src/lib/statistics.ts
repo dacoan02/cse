@@ -1,3 +1,4 @@
+import { compareByClassThenName, compareClass } from "@/lib/sort";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avg } from "@/lib/stats";
@@ -44,11 +45,11 @@ export async function loadStats(supabase: SupabaseClient, yearId: string, f: Sta
     }
   }
   const representatives = repRows.map((r) => { const e = per.get(r.id) ?? { held: 0, present: 0, absent: 0, noResponse: 0 }; return { id: r.id, name: r.full_name as string, cls: r.classes?.name as string ?? "", status: r.status as string, ...e, pct: pct1(e.present, e.held) }; })
-    .sort((a, b) => a.name.localeCompare(b.name, "ro"));
+    .sort((a, b) => compareByClassThenName(a, b));
   const byClass = ((classes ?? []) as any[]).filter((c) => !f.classId || c.id === f.classId).map((c) => {
     const rs = representatives.filter((r) => r.cls === c.name); const h = rs.reduce((a, r) => a + r.held, 0), p = rs.reduce((a, r) => a + r.present, 0);
     return { name: c.name as string, reps: rs.length, pct: pct1(p, h), present: p, held: h };
-  }).filter((c) => c.reps > 0);
+  }).filter((c) => c.reps > 0).sort((a, b) => compareClass(a.name, b.name));
 
   // voturi
   let vq = supabase.from("votes").select("id,title,vote_type,status,is_secret,starts_at,result,meeting_id").eq("school_year_id", yearId).neq("status", "draft").order("starts_at");

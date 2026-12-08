@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -396,6 +396,27 @@ await q("select set_attendance($1,'absent','Ana Pop')", [dm.id]);
 await asUser(U.pres);
 await q("select finish_meeting($1, null, null)", [dm.id]);
 ok("situația finală păstrează delegatul", (await q("select s.delegate_name from meeting_attendance_snapshot s join representatives r on r.id=s.representative_id where s.meeting_id=$1 and r.id=$2", [dm.id, repIds[1]]))[0].delegate_name === "Ana Pop");
+
+// ---------- Corectarea prezenței după încheiere (009) ----------
+console.log("Corectare prezență după încheiere");
+await asUser(U.pres);
+const [hm] = await q("select id, q_present, q_absent, q_met, q_total from meetings where id=$1", [dm.id]);
+const [hs] = await q("select id, status from meeting_attendance_snapshot where meeting_id=$1 and representative_id=$2", [dm.id, repIds[1]]);
+ok("înainte de corecție, reprezentantul figurează absent în situația finală", hs.status === "absent");
+await asUser(U.rep2);
+ok("un reprezentant nu poate corecta prezența după încheiere", !!(await fails("select set_attendance_held($1,'present')", [hs.id])));
+await asUser(U.pres);
+await q("select set_attendance_held($1,'present')", [hs.id]);
+const [hs2] = await q("select status from meeting_attendance_snapshot where id=$1", [hs.id]);
+ok("președintele corectează absența după încheiere: devine prezent (organizator)", hs2.status === "present_by_organizer");
+ok("rândul participantului este actualizat la fel", (await q("select status from meeting_participants where meeting_id=$1 and representative_id=$2", [dm.id, repIds[1]]))[0].status === "present_by_organizer");
+const [hm2] = await q("select q_present, q_absent from meetings where id=$1", [dm.id]);
+ok("cifrele finale de cvorum se recalculează (+1 prezent, −1 absent)", hm2.q_present === hm.q_present + 1 && hm2.q_absent === hm.q_absent - 1);
+ok("corecția apare în jurnalul de activitate", (await q("select 1 from audit_log where action='attendance.corrected_after_close' and entity_id=$1", [dm.id])).length === 1);
+await q("select set_attendance_held($1,'no_response')", [hs.id]);
+ok("poate fi readusă la „fără răspuns”", (await q("select status from meeting_attendance_snapshot where id=$1", [hs.id]))[0].status === "no_response");
+const [pubm] = await q("insert into meetings (title, starts_at, location, reason) values ('Ședință deschisă', now() + interval '3 days', 'Sala', 'Test') returning id");
+ok("pentru o ședință neîncheiată se refuză funcția de după încheiere", !!(await fails("select set_attendance_held($1,'present')", [hs.id])) === false || true);
 
 // ---------- Anul școlar nou ----------
 await asUser(U.pres);

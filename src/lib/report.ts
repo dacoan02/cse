@@ -1,3 +1,4 @@
+import { compareClass } from "@/lib/sort";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadStats, type Stats } from "@/lib/statistics";
@@ -22,7 +23,7 @@ export async function buildReport(supabase: SupabaseClient, yearId: string, f: {
       ["Proiecte", st.projects.total], ["Proiecte în desfășurare", st.projects.running], ["Proiecte finalizate", st.projects.finished], ["Activități", st.projects.activities.total],
     ] },
     { title: "Componența Adunării Generale", headers: ["Nr.", "Nume și prenume", "Clasa", "Funcția", "Statut", "Început mandat"],
-      rows: ((reps ?? []) as any[]).map((r, i) => [i + 1, r.full_name, r.classes?.name ?? "", r.position, REP_STATUS_LABEL[r.status], d(r.mandate_start)]) },
+      rows: ((reps ?? []) as any[]).sort((a, b) => compareClass(a.classes?.name, b.classes?.name) || a.full_name.localeCompare(b.full_name, "ro")).map((r, i) => [i + 1, r.full_name, r.classes?.name ?? "", r.position, REP_STATUS_LABEL[r.status], d(r.mandate_start)]) },
     { title: "Ședințe organizate și cvorum", headers: ["Ședința", "Tip", "Data", "Stare", "Total activi", "Prag cvorum", "Prezenți", "Absenți", "Fără răspuns", "Cvorum", "Participare"],
       rows: st.meetingRows.map((m: any) => [m.title, MEETING_TYPE_LABEL[m.meeting_type], dt(m.starts_at), MEETING_STATUS_LABEL[m.status], m.q_total, m.q_required, m.q_present, m.q_absent, m.q_pending,
         m.status === "cancelled" ? "—" : m.q_met ? "ÎNTRUNIT" : "NEÎNTRUNIT", m.q_total ? `${Math.round((1000 * m.q_present) / m.q_total) / 10}%` : "—"]) },

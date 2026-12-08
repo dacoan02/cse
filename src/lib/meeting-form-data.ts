@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ROLE_LABEL } from "@/lib/labels";
+import { compareByClassThenName } from "@/lib/sort";
 
 export async function getMeetingFormData(supabase: SupabaseClient, yearId: string | undefined) {
   const [{ data: reps }, { data: members }] = await Promise.all([
@@ -8,7 +9,7 @@ export async function getMeetingFormData(supabase: SupabaseClient, yearId: strin
     supabase.from("member_directory").select("id,full_name,role").in("role", ["presedinte", "secretar", "vicepresedinte"]).order("full_name"),
   ]);
   return {
-    reps: (reps ?? []).map((r: any) => ({ id: r.id as string, name: r.full_name as string, cls: (r.classes?.name ?? "") as string, hasAccount: !!r.profile_id })),
+    reps: (reps ?? []).map((r: any) => ({ id: r.id as string, name: r.full_name as string, cls: (r.classes?.name ?? "") as string, hasAccount: !!r.profile_id })).sort((a, b) => compareByClassThenName({ cls: a.cls, name: a.name }, { cls: b.cls, name: b.name })),
     leaders: (members ?? []).map((m: any) => ({ id: m.id as string, name: m.full_name as string, roleLabel: ROLE_LABEL[m.role] })),
   };
 }

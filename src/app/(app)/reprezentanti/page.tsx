@@ -1,3 +1,4 @@
+import { compareClass } from "@/lib/sort";
 import Link from "next/link";
 import { requirePresident } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -19,7 +20,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   ]);
   const mc = new Map<string, Record<string, number>>();
   for (const m of (measures ?? []) as any[]) { const e = mc.get(m.representative_id) ?? {}; e[m.kind] = (e[m.kind] ?? 0) + 1; mc.set(m.representative_id, e); }
-  const rows = ((reps ?? []) as any[]).filter((r) => !q || r.full_name.toLowerCase().includes(q.toLowerCase()));
+  const rows = ((reps ?? []) as any[]).filter((r) => !q || r.full_name.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => compareClass(a.classes?.name, b.classes?.name) || a.full_name.localeCompare(b.full_name, "ro"));
   return (
     <>
       <PageHeader title="Managementul reprezentanților" description="Urmărește activitatea fiecărui reprezentant și înregistrează măsuri administrative. Toate acțiunile sunt păstrate în jurnalul de activitate și nu pot fi șterse." />

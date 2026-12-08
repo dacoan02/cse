@@ -1,3 +1,4 @@
+import { compareByClassThenName } from "@/lib/sort";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Download, MapPin, Video, FileText } from "lucide-react";
@@ -119,20 +120,24 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {s.canFollow && m.status !== "draft" && m.status !== "cancelled" && (
         <Card className="mt-6">
-          <CardHeader title={m.status === "held" ? "Situația finală a prezenței" : "Participanți"} subtitle={m.status === "held" ? "Păstrată în arhivă la încheierea ședinței." : "Se actualizează în timp real."} />
+          <CardHeader title={m.status === "held" ? "Situația finală a prezenței" : "Participanți"} subtitle={m.status === "held" ? "Păstrată în arhivă la încheierea ședinței. Organizatorul o poate corecta și după încheiere; fiecare corecție rămâne în jurnalul de activitate." : "Se actualizează în timp real."} />
           <Table>
-            <thead><tr><Th>Nr.</Th><Th>Nume</Th><Th>Clasa</Th><Th>Stare</Th><Th>Delegat</Th>{open && (s.can("manage_attendance")) && <Th>Corectare (organizator)</Th>}</tr></thead>
+            <thead><tr><Th>Nr.</Th><Th>Nume</Th><Th>Clasa</Th><Th>Stare</Th><Th>Delegat</Th>{(open || m.status === "held") && s.can("manage_attendance") && <Th>Corectare (organizator)</Th>}</tr></thead>
             <tbody>
               {(m.status === "held" && snap.length > 0
-                ? snap.map((p, i) => ({ key: p.id, i, name: p.full_name, cls: p.class_name, status: p.status, delegate: (p.delegate_name ?? null) as string | null, pid: null as string | null }))
-                : parts.map((p, i) => ({ key: p.id, i, name: p.representatives?.full_name ?? dir.get(p.profile_id)?.full_name ?? names[p.profile_id] ?? "—", cls: p.representatives?.classes?.name ?? dir.get(p.profile_id)?.class_name ?? "Conducere", status: p.status, delegate: (p.delegate_name ?? null) as string | null, pid: p.id as string }))
-                  .sort((a, b) => a.name.localeCompare(b.name, "ro"))
+                ? snap.map((p, i) => ({ key: p.id, i, name: p.full_name, cls: p.class_name, status: p.status, delegate: (p.delegate_name ?? null) as string | null, pid: null as string | null, sid: p.id as string | null }))
+                    .sort(compareByClassThenName)
+                : parts.map((p, i) => ({ key: p.id, i, name: p.representatives?.full_name ?? dir.get(p.profile_id)?.full_name ?? names[p.profile_id] ?? "—", cls: p.representatives?.classes?.name ?? dir.get(p.profile_id)?.class_name ?? "Conducere", status: p.status, delegate: (p.delegate_name ?? null) as string | null, pid: p.id as string, sid: null as string | null }))
+                  .sort(compareByClassThenName)
               ).map((p, i) => (
                 <tr key={p.key}>
                   <Td className="tabular-nums text-muted">{i + 1}</Td><Td className="font-medium">{p.name}</Td><Td>{p.cls}</Td>
                   <Td><Badge tone={ATTENDANCE_TONE[p.status]}>{ATTENDANCE_LABEL[p.status]}</Badge></Td>
                   <Td>{p.delegate ?? <span className="text-muted">—</span>}</Td>
-                  {open && s.can("manage_attendance") && <Td>{p.pid && <CorrectAttendance present={A.setAttendanceForAction.bind(null, p.pid, "present")} absent={A.setAttendanceForAction.bind(null, p.pid, "absent")} reset={A.setAttendanceForAction.bind(null, p.pid, "no_response")} />}</Td>}
+                  {(open || m.status === "held") && s.can("manage_attendance") && <Td>
+                    {p.pid && <CorrectAttendance present={A.setAttendanceForAction.bind(null, p.pid, "present")} absent={A.setAttendanceForAction.bind(null, p.pid, "absent")} reset={A.setAttendanceForAction.bind(null, p.pid, "no_response")} />}
+                    {p.sid && <CorrectAttendance present={A.setAttendanceHeldAction.bind(null, p.sid, "present")} absent={A.setAttendanceHeldAction.bind(null, p.sid, "absent")} reset={A.setAttendanceHeldAction.bind(null, p.sid, "no_response")} />}
+                  </Td>}
                 </tr>
               ))}
             </tbody>
