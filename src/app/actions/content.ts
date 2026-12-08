@@ -3,6 +3,11 @@ import { ActionError, changed, optStr, requireStr, runAction, str, unwrap, type 
 import { localInputToIso } from "@/lib/format";
 import { uploadFiles, validFiles } from "@/lib/upload";
 
+const rpc = async (supabase: import("@supabase/supabase-js").SupabaseClient, fn: string, args: Record<string, unknown>) => {
+  const { error } = await supabase.rpc(fn, args);
+  if (error) throw new ActionError(error.message);
+};
+
 export async function publishAnnouncementAction(fd: FormData): Promise<ActionResult> {
   return runAction(async (ctx) => {
     const audience = str(fd, "audience") || "toti";
@@ -28,11 +33,17 @@ export async function uploadDocumentAction(fd: FormData): Promise<ActionResult> 
   return runAction(async (ctx) => {
     const files = validFiles(fd, "files");
     if (!files.length) throw new ActionError("Alege cel puțin un fișier.");
+    const ids: string[] = [];
+    const category = str(fd, "category") || "altele"; const meetingId = optStr(fd, "meeting_id");
     await uploadFiles(ctx, files, {
-      category: str(fd, "category") || "altele", folder: "arhiva", title: optStr(fd, "title") ?? undefined, description: optStr(fd, "description") ?? undefined,
+      ids, category: str(fd, "category") || "altele", folder: "arhiva", title: optStr(fd, "title") ?? undefined, description: optStr(fd, "description") ?? undefined,
       visibility: docVisibility(fd), meeting_id: optStr(fd, "meeting_id"), project_id: optStr(fd, "project_id"), activity_id: optStr(fd, "activity_id"),
     });
-    return { ok: true, message: files.length > 1 ? `${files.length} documente încărcate.` : "Documentul a fost încărcat în arhivă." };
+    // Convocatoarele asociate unei ședințe sunt deja anunțate automat participanților.
+    const notify = str(fd, "notify") === "on" && !(category === "convocator" && meetingId);
+    if (notify) for (const id of ids) await rpc(ctx.supabase, "announce_document", { p_doc: id });
+    const base = files.length > 1 ? `${files.length} documente încărcate.` : "Documentul a fost încărcat în arhivă.";
+    return { ok: true, message: notify ? `${base} Destinatarii au fost anunțați.` : base };
   });
 }
 function docVisibility(fd: FormData): "toti" | "conducere" | "observatori" {
@@ -44,11 +55,14 @@ export async function updateDocumentAction(id: string, fd: FormData): Promise<Ac
   return runAction(async ({ supabase }) => {
     const title = str(fd, "title");
     if (!title) throw new ActionError("Titlul este obligatoriu.");
+    const prev = unwrap(await supabase.from("documents").select("visibility").eq("id", id).single()) as { visibility: string };
     changed(await supabase.from("documents").update({
       title, description: optStr(fd, "description"), category: str(fd, "category") || "altele",
       visibility: docVisibility(fd), meeting_id: optStr(fd, "meeting_id"),
     }).eq("id", id).is("feedback_id", null).is("announcement_id", null).is("measure_id", null).select("id"));
-    return { ok: true, message: "Documentul și destinatarii au fost actualizați." };
+    const notify = str(fd, "notify") === "on";
+    if (notify) await rpc(supabase, "announce_document", { p_doc: id, p_prev_visibility: prev.visibility });
+    return { ok: true, message: notify ? "Documentul a fost actualizat. Destinatarii noi au fost anunțați." : "Documentul și destinatarii au fost actualizați." };
   });
 }
 export async function deleteDocumentAction(id: string): Promise<ActionResult> {

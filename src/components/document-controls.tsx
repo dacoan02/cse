@@ -15,6 +15,7 @@ export function UploadDocumentButton({ meetings }: { meetings: { id: string; tit
       </div>
       <Field label="Asociază unei ședințe (opțional)" htmlFor="d-m"><Select id="d-m" name="meeting_id" defaultValue=""><option value="">— nicio ședință —</option>{meetings.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}</Select></Field>
       <Field label="Descriere" htmlFor="d-d"><Textarea id="d-d" name="description" rows={2} /></Field>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify" className="h-4 w-4" /> Anunță destinatarii (notificare în aplicație și pe telefon)</label>
       <Field label="Fișiere" htmlFor="d-f" required><Input id="d-f" name="files" type="file" multiple required /></Field>
     </ModalForm>
   );
@@ -33,6 +34,7 @@ export function EditDocumentButton({ doc, meetings }: {
       </div>
       <Field label="Asociat ședinței" htmlFor={`e-m-${doc.id}`}><Select id={`e-m-${doc.id}`} name="meeting_id" defaultValue={doc.meeting_id ?? ""}><option value="">— nicio ședință —</option>{meetings.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}</Select></Field>
       <Field label="Descriere" htmlFor={`e-d-${doc.id}`}><Textarea id={`e-d-${doc.id}`} name="description" rows={2} defaultValue={doc.description ?? ""} /></Field>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify" className="h-4 w-4" /> Anunță destinatarii noi (cei care nu aveau deja acces)</label>
     </ModalForm>
   );
 }

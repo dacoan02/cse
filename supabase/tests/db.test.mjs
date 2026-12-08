@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -438,6 +438,23 @@ await asUser(U.pres);
 await q("update documents set visibility='toti' where id=$1", [dd.id]);
 await asUser(U.rep1);
 ok("destinatarii pot fi lărgiți din nou", (await q("select 1 from documents where id=$1", [dd.id])).length === 1);
+await asUser(U.pres);
+
+// ---------- Anunțarea destinatarilor unui document (011) ----------
+console.log("Notificări pentru documente");
+await asUser(U.pres);
+const [nd] = await q("insert into documents (title,category,storage_path,file_name,uploaded_by,visibility) values ('Doc notificat','altele','p/nd.pdf','nd.pdf',$1,'observatori') returning id", [U.pres]);
+await q("select announce_document($1)", [nd.id]);
+const tgt = async (u) => (await q("select 1 from notifications where user_id=$1 and type='document_shared' and title like '%Doc notificat%'", [u])).length;
+await asUser(U.cons); ok("consilierul primește notificarea", (await q("select 1 from notifications where type='document_shared' and title like '%Doc notificat%'")).length === 1);
+await asUser(U.dir); ok("directorul primește notificarea", (await q("select 1 from notifications where type='document_shared' and title like '%Doc notificat%'")).length === 1);
+await asUser(U.rep1); ok("reprezentantul nu primește notificarea", (await q("select 1 from notifications where type='document_shared' and title like '%Doc notificat%'")).length === 0);
+await asUser(U.pres);
+await q("update documents set visibility='toti' where id=$1", [nd.id]);
+await q("select announce_document($1,'observatori')", [nd.id]);
+await asUser(U.rep1); ok("după lărgirea destinatarilor, reprezentantul nou primește notificarea", (await q("select 1 from notifications where type='document_shared' and title like '%Doc notificat%'")).length === 1);
+await asUser(U.cons); ok("consilierul (care avea deja acces) nu e anunțat a doua oară", (await q("select 1 from notifications where type='document_shared' and title like '%Doc notificat%'")).length === 1);
+await asUser(U.rep1); ok("un reprezentant nu poate trimite notificări pentru documente", !!(await fails("select announce_document($1)", [nd.id])));
 await asUser(U.pres);
 
 // ---------- Anul școlar nou ----------
