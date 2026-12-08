@@ -12,6 +12,7 @@ import { FEEDBACK_TONE, IMPORTANCE_TONE } from "@/lib/tones";
 import { formatDateTime, formatBytes } from "@/lib/format";
 import { addFeedbackNoteAction, manageFeedbackAction } from "@/app/actions/feedback";
 import type { DocumentRow, FeedbackItem } from "@/lib/types";
+import { Comments } from "@/components/comments";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -74,6 +75,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {!canManage && s.isLeadership && <Alert tone="info">Poți urmări această sesizare. Administrarea este rezervată președintelui sau persoanelor autorizate.</Alert>}
         </div>
       </div>
+      <Comments type="feedback" id={id} session={s} title="Discuție cu autorul" hint="Mesajele de aici sunt vizibile și pentru autorul sesizării." />
     </>
   );
 }

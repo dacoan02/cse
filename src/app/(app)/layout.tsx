@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/calendar", label: "Calendar", icon: "Calendar" },
     { href: "/voturi", label: "Voturi și decizii", icon: "Vote" },
     { href: "/hotarari", label: "Registrul hotărârilor", icon: "ScrollText" },
+    !s.isObserver && { href: "/sondaje", label: "Sondaje rapide", icon: "ListChecks" },
     !s.isObserver && { href: "/vocea-reprezentantilor", label: "Vocea reprezentanților", icon: "MessageSquareText" },
     { href: "/proiecte", label: "Proiecte și activități", icon: "FolderKanban" },
     !s.isObserver && { href: "/anunturi", label: "Anunțuri", icon: "Megaphone" },

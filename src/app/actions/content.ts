@@ -12,9 +12,10 @@ export async function publishAnnouncementAction(fd: FormData): Promise<ActionRes
   return runAction(async (ctx) => {
     const audience = str(fd, "audience") || "toti";
     const recipients = fd.getAll("recipients").map(String);
-    if (audience === "selectie" && recipients.length === 0) throw new ActionError("Selectează cel puțin un destinatar.");
+    const classIds = fd.getAll("class_ids").map(String);
+    if (audience === "selectie" && recipients.length === 0 && classIds.length === 0) throw new ActionError("Selectează cel puțin o clasă sau un destinatar.");
     const { data, error } = await ctx.supabase.rpc("publish_announcement", {
-      p_title: requireStr(fd, "title", "Titlul"), p_content: requireStr(fd, "content", "Conținutul"), p_audience: audience, p_pinned: str(fd, "pinned") === "on", p_recipients: recipients,
+      p_title: requireStr(fd, "title", "Titlul"), p_content: requireStr(fd, "content", "Conținutul"), p_audience: audience, p_pinned: str(fd, "pinned") === "on", p_recipients: recipients, p_require_ack: str(fd, "require_ack") === "on", p_class_ids: classIds,
     });
     if (error) throw new Error(error.message);
     const files = validFiles(fd, "files");
@@ -24,6 +25,17 @@ export async function publishAnnouncementAction(fd: FormData): Promise<ActionRes
 }
 export async function togglePinAction(id: string, pinned: boolean): Promise<ActionResult> {
   return runAction(async ({ supabase }) => { changed(await supabase.from("announcements").update({ pinned }).eq("id", id).select("id")); return { ok: true, message: pinned ? "Anunțul a fost fixat în partea de sus." : "Anunțul nu mai este fixat." }; });
+}
+export async function ackAnnouncementAction(id: string): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => { await rpc(supabase, "ack_announcement", { p_id: id }); return { ok: true, message: "Mulțumim! Ai confirmat că ai citit anunțul." }; });
+}
+export async function remindAnnouncementAction(id: string): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => {
+    const { data, error } = await supabase.rpc("remind_announcement", { p_id: id });
+    if (error) throw new ActionError(error.message);
+    const n = Number(data ?? 0);
+    return { ok: true, message: n ? `Reamintirea a fost trimisă către ${n} ${n === 1 ? "persoană" : "persoane"}.` : "Toți destinatarii au confirmat deja." };
+  });
 }
 export async function deleteAnnouncementAction(id: string): Promise<ActionResult> {
   return runAction(async ({ supabase }) => { changed(await supabase.from("announcements").delete().eq("id", id).select("id")); return { ok: true, message: "Anunțul a fost șters." }; });

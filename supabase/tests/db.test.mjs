@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -547,6 +547,63 @@ await asUser(U.rep1);
 const [mo2] = await q("select propose_motion($1,'amendament','Termen','Termenul se mută cu o săptămână') as id", [mm1.id]);
 await q("select close_motion($1)", [mo2.id]);
 ok("autorul își poate retrage propunerea", (await q("select status from motions where id=$1", [mo2.id]))[0].status === "retrasa");
+await asUser(U.pres);
+
+// ---------- Comentarii, sondaje, confirmări de citire (014) ----------
+console.log("Comentarii, sondaje, confirmări");
+await asUser(U.pres);
+await q("insert into comments (institution_id, entity_type, entity_id, author_id, body) select institution_id, 'meeting', $1, $2, 'Aveți propuneri pentru ordinea de zi?' from profiles where id=$2", [mm1.id, U.pres]);
+await asUser(U.rep1);
+await q("insert into comments (institution_id, entity_type, entity_id, author_id, body) select institution_id, 'meeting', $1, $2, 'Sunt de acord cu ordinea de zi' from profiles where id=$2", [mm1.id, U.rep1]);
+ok("un participant comentează la ședință", (await q("select 1 from comments where entity_id=$1", [mm1.id])).length === 2);
+ok("nu poți comenta în numele altcuiva", !!(await fails("insert into comments (institution_id, entity_type, entity_id, author_id, body) select institution_id, 'meeting', $1, $3, 'fals' from profiles where id=$2", [mm1.id, U.rep1, U.rep2])));
+ok("comentariile nu se pot modifica", !!(await fails("update comments set body='x' where entity_id=$1", [mm1.id])) || (await q("select body from comments where entity_id=$1", [mm1.id]))[0].body.startsWith("Sunt"));
+await asUser(U.dir);
+ok("directorul vede discuția", (await q("select 1 from comments where entity_id=$1", [mm1.id])).length === 2);
+ok("directorul nu poate comenta", !!(await fails("insert into comments (institution_id, entity_type, entity_id, author_id, body) select institution_id, 'meeting', $1, $2, 'Salut' from profiles where id=$2", [mm1.id, U.dir])));
+await asUser(U.pres);
+ok("cel care a comentat înainte primește notificare de răspuns", (await q("select 1 from notifications where type='comment'")).length >= 1);
+await q("delete from comments where entity_id=$1 and author_id=$2", [mm1.id, U.rep1]);
+ok("președintele poate șterge un comentariu", (await q("select 1 from comments where entity_id=$1", [mm1.id])).length === 1);
+
+const [pl] = await q("select create_poll('Ce zi preferați?', array['Luni','Marți','Miercuri'], false, 'reprezentanti', now() + interval '1 day') as id");
+await asUser(U.rep1);
+ok("reprezentantul vede sondajul", (await q("select 1 from polls where id=$1", [pl.id])).length === 1);
+let pres1 = (await q("select poll_results($1) as r", [pl.id]))[0].r;
+ok("înainte de răspuns nu se văd totalurile", pres1.show === false);
+const optIds = (await q("select id from poll_options where poll_id=$1 order by position", [pl.id])).map((r) => r.id);
+await q("select answer_poll($1, $2::uuid[])", [pl.id, [optIds[1]]]);
+pres1 = (await q("select poll_results($1) as r", [pl.id]))[0].r;
+ok("după răspuns se văd totalurile", pres1.show === true && pres1.voters === 1);
+ok("la alegere unică nu poți bifa două variante", !!(await fails("select answer_poll($1, $2::uuid[])", [pl.id, [optIds[0], optIds[1]]])));
+await q("select answer_poll($1, $2::uuid[])", [pl.id, [optIds[2]]]);
+ok("răspunsul poate fi schimbat cât timp sondajul e deschis", (await q("select poll_results($1) as r", [pl.id]))[0].r.voters === 1);
+ok("răspunsurile altora nu sunt vizibile", (await q("select 1 from poll_answers")).length === 1);
+await asUser(U.dir);
+ok("directorul nu face parte din publicul sondajului", (await q("select poll_results($1) as r", [pl.id]))[0].r === null);
+await asUser(U.rep2);
+ok("un reprezentant nu poate lansa sondaje", !!(await fails("select create_poll('Test?', array['a','b'], false, 'toti', now() + interval '1 day')")));
+await asUser(U.pres);
+await q("select close_poll($1)", [pl.id]);
+await asUser(U.rep1);
+ok("după încheiere nu se mai poate răspunde", !!(await fails("select answer_poll($1, $2::uuid[])", [pl.id, [optIds[0]]])));
+ok("după încheiere se văd rezultatele", (await q("select poll_results($1) as r", [pl.id]))[0].r.closed === true);
+
+await asUser(U.pres);
+const [{ publish_announcement: annAck }] = await q("select publish_announcement('Confirmați','Citiți regulamentul','selectie', false, $1::uuid[], true, '{}')", [[U.rep1, U.rep2]]);
+await asUser(U.rep1);
+await q("select ack_announcement($1)", [annAck]);
+ok("destinatarul confirmă citirea", (await q("select 1 from announcement_acks where announcement_id=$1", [annAck])).length === 1);
+await asUser(U.rep3);
+ok("un nedestinatar nu poate confirma", !!(await fails("select ack_announcement($1)", [annAck])));
+await asUser(U.pres);
+const st = (await q("select announcement_ack_status($1) as s", [annAck]))[0].s;
+ok("autorul vede cine a confirmat și cine nu (1 din 2)", st.length === 2 && st.filter((x) => x.at).length === 1);
+const rem = (await q("select remind_announcement($1) as n", [annAck]))[0].n;
+ok("reamintirea ajunge doar la cei care n-au confirmat", rem === 1);
+ok("reamintirile nu se pot trimite la mai puțin de o oră", !!(await fails("select remind_announcement($1)", [annAck])));
+await asUser(U.rep1);
+ok("un destinatar nu vede lista de confirmări", (await q("select announcement_ack_status($1) as s", [annAck]))[0].s === null);
 await asUser(U.pres);
 
 // ---------- Anul școlar nou ----------

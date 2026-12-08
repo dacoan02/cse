@@ -9,6 +9,7 @@ import { DeleteProjectButton, ProjectFormButton, ProjectStatusSelect, TaskFormBu
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { PROJECT_CATEGORY_LABEL, PROJECT_STATUS_LABEL, TASK_STATUS_LABEL } from "@/lib/labels";
 import { PROJECT_TONE } from "@/lib/tones";
+import { Comments } from "@/components/comments";
 import { formatBytes, formatDateShort } from "@/lib/format";
 import type { DocumentRow, Project, Task } from "@/lib/types";
 
@@ -73,6 +74,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {(canManage || isLead) && <Card className="space-y-2 p-5"><p className="text-sm font-medium">Schimbă stadiul</p><ProjectStatusSelect id={id} status={p.status} /></Card>}
         </div>
       </div>
+      <Comments type="project" id={id} session={s} />
     </>
   );
 }

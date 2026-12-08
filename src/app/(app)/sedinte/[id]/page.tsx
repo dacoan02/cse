@@ -10,6 +10,7 @@ import { QuorumPanel } from "@/components/quorum-panel";
 import { MyAttendance, CorrectAttendance } from "@/components/attendance-controls";
 import { MeetingActions, AgendaEditor, DocUploader } from "@/components/meeting-actions";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { Comments } from "@/components/comments";
 import { ATTENDANCE_LABEL, DOC_CATEGORY_LABEL, MEETING_STATUS_LABEL, MEETING_TYPE_LABEL, MODE_LABEL, VOTE_STATUS_LABEL } from "@/lib/labels";
 import { ATTENDANCE_TONE, MEETING_TONE, VOTE_TONE } from "@/lib/tones";
 import { formatBytes, formatDateTime, formatTime } from "@/lib/format";
@@ -216,6 +217,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </Table>
         </Card>
       )}
+      {m.status !== "draft" && (s.canFollow || me) && <Comments type="meeting" id={id} session={s} />}
     </>
   );
 }
