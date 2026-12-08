@@ -14,6 +14,8 @@ import { ATTENDANCE_LABEL, DOC_CATEGORY_LABEL, MEETING_STATUS_LABEL, MEETING_TYP
 import { ATTENDANCE_TONE, MEETING_TONE, VOTE_TONE } from "@/lib/tones";
 import { formatBytes, formatDateTime, formatTime } from "@/lib/format";
 import * as A from "@/app/actions/meetings";
+import * as MA from "@/app/actions/minutes";
+import { AddResolutionButton, EditResolutionButton, DeleteResolutionButton, MinutesEditor, SignMinutesButton, WithdrawSignatureButton } from "@/components/minutes-controls";
 import type { DocumentRow, Meeting, Vote } from "@/lib/types";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +25,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { data } = await supabase.from("meetings").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const m = data as Meeting;
-  const [agendaR, partsR, docsR, votesR, snapR, members, dirR] = await Promise.all([
+  const [agendaR, partsR, docsR, votesR, snapR, members, dirR, resR, minR] = await Promise.all([
     supabase.from("agenda_items").select("*").eq("meeting_id", id).order("position"),
     supabase.from("meeting_participants").select("id,status,responded_at,profile_id,representative_id,delegate_name,response_note,representatives(full_name,classes(name))").eq("meeting_id", id),
     supabase.from("documents").select("*").eq("meeting_id", id).order("created_at"),
@@ -31,6 +33,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     supabase.from("meeting_attendance_snapshot").select("*").eq("meeting_id", id).order("full_name"),
     getMembers(supabase),
     supabase.from("assembly_directory").select("profile_id,full_name,class_name"),
+    supabase.from("resolutions").select("*").eq("meeting_id", id).order("number"),
+    s.canFollow ? supabase.from("meeting_minutes").select("*").eq("meeting_id", id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const dir = new Map(((dirR.data ?? []) as any[]).map((d) => [d.profile_id as string, d]));
   const agenda = agendaR.data ?? [];
@@ -38,10 +42,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const docs = (docsR.data ?? []) as DocumentRow[];
   const votes = (votesR.data ?? []) as Vote[];
   const snap = (snapR.data ?? []) as any[];
+  const canManage = s.can("manage_meetings");
   const names = nameMap(members);
+  const resolutions = (resR.data ?? []) as { id: string; number: number; text: string; vote_id: string | null }[];
+  const minutes = minR.data as any;
+  const signed = !!(minutes?.secretary_signed_at || minutes?.president_signed_at);
+  const finalized = !!minutes?.document_id;
+  const canResolve = canManage && (m.status === "in_progress" || m.status === "held") && !signed;
   const me = parts.find((p) => p.profile_id === s.userId);
   const open = m.status === "published" || m.status === "in_progress";
-  const canManage = s.can("manage_meetings");
   const showQuorum = m.status !== "draft" && m.status !== "cancelled" && (s.canFollow || !!me);
   const agendaText = agenda.map((a: any) => a.title).join("\n");
 
@@ -102,9 +111,47 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </li>))}</ul>
           </Card>}
 
-          {m.status === "held" && <Card>
-            <CardHeader title="Decizii adoptate" />
-            <div className="whitespace-pre-line p-5 text-sm">{m.decisions ?? <span className="text-muted">Nu au fost consemnate decizii.</span>}</div>
+          {(m.status === "held" || m.status === "in_progress") && <Card>
+            <CardHeader title="Hotărâri adoptate" subtitle="Numerotate automat în ordinea adoptării, pe an școlar." action={canResolve ? <AddResolutionButton action={MA.addResolutionAction.bind(null, id)} votes={votes.map((v) => ({ id: v.id, title: v.title }))} /> : undefined} />
+            <ul className="divide-y divide-line">
+              {resolutions.map((r) => (
+                <li key={r.id} className="flex items-start gap-3 px-5 py-3 text-sm">
+                  <span className="mt-0.5 shrink-0 rounded-md bg-surface2 px-2 py-0.5 text-xs font-semibold tabular-nums">Nr. {r.number}</span>
+                  <p className="min-w-0 flex-1 whitespace-pre-line">{r.text}</p>
+                  {canResolve && <div className="flex shrink-0"><EditResolutionButton action={MA.updateResolutionAction.bind(null, r.id)} text={r.text} /><DeleteResolutionButton action={MA.deleteResolutionAction.bind(null, r.id)} number={r.number} /></div>}
+                </li>))}
+              {resolutions.length === 0 && !m.decisions && <li className="p-5 text-sm text-muted">Nu au fost consemnate hotărâri.</li>}
+              {m.decisions && <li className="px-5 py-3 text-sm"><p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Alte decizii consemnate la încheiere</p><p className="whitespace-pre-line">{m.decisions}</p></li>}
+            </ul>
+          </Card>}
+
+          {s.canFollow && (m.status === "held" || m.status === "in_progress") && <Card>
+            <CardHeader title="Proces-verbal" subtitle="Generat automat din prezență, ordinea de zi, voturi și hotărâri."
+              action={canManage || s.can("manage_documents") ? (m.status === "held" || m.status === "in_progress") && !signed ? <MinutesEditor action={MA.saveMinutesAction.bind(null, id)} value={minutes?.discussions ?? ""} /> : undefined : undefined} />
+            <div className="space-y-4 p-5 text-sm">
+              {minutes?.discussions ? <p className="whitespace-pre-line text-muted">{minutes.discussions}</p> : <p className="text-muted">Desfășurarea ședinței nu a fost încă redactată (opțional).</p>}
+              <div className="flex flex-wrap gap-2">
+                <a href={`/api/pv/${id}?format=pdf`} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 hover:bg-surface2"><Download className="h-4 w-4" aria-hidden />Descarcă PDF</a>
+                <a href={`/api/pv/${id}?format=docx`} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 hover:bg-surface2"><Download className="h-4 w-4" aria-hidden />Descarcă Word</a>
+              </div>
+              {m.status === "held" && <div className="grid gap-3 sm:grid-cols-2">
+                {([["Secretar", "secretary", "secretar"], ["Președinte", "president", "presedinte"]] as const).map(([label, key, role]) => {
+                  const at = minutes?.[`${key}_signed_at`] as string | null; const by = minutes?.[`${key}_signed_by`] as string | null;
+                  const mine = s.profile.role === role;
+                  return (
+                    <div key={key} className="rounded-xl border border-line p-3">
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+                      {at ? <p className="mt-1 font-medium">{names[by ?? ""] ?? label}<span className="block text-xs font-normal text-muted">semnat electronic la {formatDateTime(at)}</span></p> : <p className="mt-1 text-muted">Nesemnat încă</p>}
+                      <div className="mt-2 flex gap-2">
+                        {!at && mine && !finalized && <SignMinutesButton action={MA.signMinutesAction.bind(null, id)} label="Semnează" />}
+                        {at && by === s.userId && !finalized && <WithdrawSignatureButton action={MA.withdrawMinutesSignatureAction.bind(null, id)} />}
+                      </div>
+                    </div>);
+                })}
+              </div>}
+              {finalized && <Alert tone="success" title="Proces-verbal semnat de ambele părți">Versiunea oficială (PDF) a fost arhivată în documentele ședinței și participanții au fost anunțați.</Alert>}
+              {m.status === "in_progress" && <p className="text-xs text-muted">Procesul-verbal se semnează după încheierea ședinței.</p>}
+            </div>
           </Card>}
         </div>
 

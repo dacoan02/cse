@@ -5,14 +5,14 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, FolderKanban, Megaphone, FileText,
-  BarChart3, ShieldAlert, History, Settings, Bell, Menu, X, Sun, Moon, LogOut, Landmark, ArrowLeftRight,
+  BarChart3, ShieldAlert, History, Settings, ScrollText, Bell, Menu, X, Sun, Moon, LogOut, Landmark, ArrowLeftRight,
 } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { useToast } from "@/components/toast";
 import { switchProfileAction } from "@/app/actions/settings";
 
-const ICONS = { LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, FolderKanban, Megaphone, FileText, BarChart3, ShieldAlert, History, Settings };
+const ICONS = { LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, FolderKanban, Megaphone, FileText, BarChart3, ShieldAlert, History, Settings, ScrollText };
 export interface NavItem { href: string; label: string; icon: keyof typeof ICONS }
 
 export function AppShell({ nav, userName, roleLabel, altRoleLabel, councilName, institutionName, unread, userId, logo, children }: {

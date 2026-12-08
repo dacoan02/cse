@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -455,6 +455,52 @@ await q("select announce_document($1,'observatori')", [nd.id]);
 await asUser(U.rep1); ok("după lărgirea destinatarilor, reprezentantul nou primește notificarea", (await q("select 1 from notifications where type='document_shared' and title like '%Doc notificat%'")).length === 1);
 await asUser(U.cons); ok("consilierul (care avea deja acces) nu e anunțat a doua oară", (await q("select 1 from notifications where type='document_shared' and title like '%Doc notificat%'")).length === 1);
 await asUser(U.rep1); ok("un reprezentant nu poate trimite notificări pentru documente", !!(await fails("select announce_document($1)", [nd.id])));
+await asUser(U.pres);
+
+// ---------- Hotărâri și proces-verbal (012) ----------
+console.log("Hotărâri și proces-verbal");
+const HASH = "a".repeat(64), HASH2 = "b".repeat(64);
+await asUser(U.rep2);
+ok("un reprezentant nu poate consemna hotărâri", !!(await fails("select add_resolution($1,'Se aprobă proiectul')", [dm.id])));
+await asUser(U.pres);
+const n1 = (await q("select add_resolution($1,'Se aprobă calendarul activităților')", [dm.id]))[0].add_resolution;
+const n2 = (await q("select add_resolution($1,'Se aprobă bugetul proiectului')", [dm.id]))[0].add_resolution;
+ok("hotărârile sunt numerotate continuu (1, 2)", n1 === 1 && n2 === 2);
+ok("textul prea scurt este refuzat", !!(await fails("select add_resolution($1,'a')", [dm.id])));
+const [r1] = await q("select id from resolutions where number=1");
+ok("se poate șterge doar ultima hotărâre", !!(await fails("select delete_resolution($1)", [r1.id])));
+const [r2] = await q("select id from resolutions where number=2");
+await q("select delete_resolution($1)", [r2.id]);
+ok("după ștergerea ultimei, numărul se reia fără goluri", (await q("select add_resolution($1,'Se aprobă bugetul proiectului')", [dm.id]))[0].add_resolution === 2);
+await asUser(U.rep2);
+ok("reprezentantul vede registrul hotărârilor", (await q("select 1 from resolutions")).length === 2);
+await asUser(U.pres);
+await q("select save_minutes($1,'S-au discutat propunerile elevilor.')", [dm.id]);
+ok("procesul-verbal poate fi redactat", (await q("select discussions from meeting_minutes where meeting_id=$1", [dm.id]))[0].discussions.startsWith("S-au"));
+await asUser(U.rep1);
+ok("un reprezentant nu poate semna", !!(await fails("select sign_minutes($1,$2)", [dm.id, HASH])));
+ok("un reprezentant nu vede procesul-verbal", (await q("select 1 from meeting_minutes")).length === 0);
+await asUser(U.vp);
+ok("vicepreședintele nu poate semna (doar secretar și președinte)", !!(await fails("select sign_minutes($1,$2)", [dm.id, HASH])));
+await asUser(U.sec);
+await q("select sign_minutes($1,$2)", [dm.id, HASH]);
+ok("secretarul semnează", (await q("select secretary_signed_at from meeting_minutes where meeting_id=$1", [dm.id]))[0].secretary_signed_at !== null);
+ok("după semnare, hotărârile nu se mai modifică", !!(await fails("select add_resolution($1,'Altă hotărâre nouă')", [dm.id])));
+ok("după semnare, procesul-verbal nu se mai modifică", !!(await fails("select save_minutes($1,'Schimbat')", [dm.id])));
+await q("select withdraw_minutes_signature($1)", [dm.id]);
+ok("semnătura poate fi retrasă înainte de finalizare", (await q("select secretary_signed_at, content_hash from meeting_minutes where meeting_id=$1", [dm.id]))[0].secretary_signed_at === null);
+await q("select sign_minutes($1,$2)", [dm.id, HASH]);
+await asUser(U.pres);
+ok("președintele nu poate semna un conținut diferit", !!(await fails("select sign_minutes($1,$2)", [dm.id, HASH2])));
+const sg = (await q("select sign_minutes($1,$2)", [dm.id, HASH]))[0].sign_minutes;
+ok("a doua semnătură finalizează semnarea", sg.both === true);
+const [pvd] = await q("insert into documents (title,category,storage_path,file_name,uploaded_by,visibility,meeting_id) values ('PV semnat','proces_verbal','p/pvs.pdf','pvs.pdf',$1,'toti',$2) returning id", [U.pres, dm.id]);
+await q("select finalize_minutes($1,$2)", [dm.id, pvd.id]);
+ok("procesul-verbal finalizat păstrează documentul", (await q("select document_id from meeting_minutes where meeting_id=$1", [dm.id]))[0].document_id === pvd.id);
+ok("după finalizare semnătura nu mai poate fi retrasă", !!(await fails("select withdraw_minutes_signature($1)", [dm.id])));
+ok("semnarea apare în jurnal", (await q("select 1 from audit_log where action='minutes.signed' and entity_id=$1", [dm.id])).length === 3);
+await asUser(U.rep1);
+ok("participantul a primit notificarea de PV semnat", (await q("select 1 from notifications where type='minutes_signed'")).length === 1);
 await asUser(U.pres);
 
 // ---------- Anul școlar nou ----------
