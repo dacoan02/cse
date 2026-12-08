@@ -39,6 +39,13 @@ export async function updateIdentityAction(fd: FormData): Promise<ActionResult> 
   });
 }
 
+export async function togglePublicFeedbackAction(enabled: boolean): Promise<ActionResult> {
+  return runAction(async ({ supabase, session }) => {
+    needPresident(session);
+    changed(await supabase.from("institutions").update({ settings: { ...session.institution.settings, public_feedback_enabled: enabled } }).eq("id", session.institution.id).select("id"));
+    return { ok: true, message: enabled ? "Formularul public de sesizări anonime este activ." : "Formularul public a fost dezactivat." };
+  });
+}
 export async function updateRemindersAction(fd: FormData): Promise<ActionResult> {
   return runAction(async ({ supabase, session }) => {
     needPresident(session);

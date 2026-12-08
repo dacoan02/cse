@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/login", "/recuperare-parola", "/resetare-parola", "/setup", "/auth", "/api/cron", "/api/push/notify", "/sw.js"];
+const PUBLIC_PREFIXES = ["/login", "/recuperare-parola", "/resetare-parola", "/setup", "/auth", "/api/cron", "/api/push/notify", "/sw.js", "/sesizare"];
 
 /** Reîmprospătează sesiunea Supabase și redirecționează vizitatorii neautentificați către /login. */
 export async function proxy(request: NextRequest) {

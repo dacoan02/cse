@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, CardHeader, Field, Input, PageHeader } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ActionButton, ConfirmAction } from "@/components/confirm-action";
-import { DualProfileButton, DualProfileRow, IdentityForm, InviteLeaderButton, LeaderRow, NewYearButton, RemindersForm, type DualCandidate } from "@/components/settings-controls";
+import { DualProfileButton, DualProfileRow, IdentityForm, InviteLeaderButton, LeaderRow, NewYearButton, RemindersForm, PublicFeedbackToggle, type DualCandidate } from "@/components/settings-controls";
 import { clearDemoAction, seedDemoAction, signOutOthersAction, updateProfileAction } from "@/app/actions/settings";
 import { updatePasswordAction } from "@/app/actions/auth";
 import { PushSettings } from "@/components/push-controls";
@@ -64,6 +64,8 @@ export default async function Page() {
         {s.isPresident && <>
           <Card className="lg:col-span-2"><CardHeader title="Identitatea vizuală" subtitle="Numele instituției, denumirea consiliului, anul școlar, culoarea și logo-ul" />
             <div className="p-5"><IdentityForm v={{ name: s.institution.name, council_name: s.institution.council_name, primary_color: s.institution.primary_color, year_label: s.year?.label ?? "", logo: s.institution.logo_path }} /></div></Card>
+          <Card><CardHeader title="Sesizări anonime (formular public)" subtitle="Link pentru toți elevii, fără cont" />
+            <div className="p-5"><PublicFeedbackToggle enabled={s.institution.settings.public_feedback_enabled === true} url={`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/sesizare`} /></div></Card>
           <Card className="lg:col-span-2"><CardHeader title="Remindere automate pentru ședințe" subtitle="Notificări trimise participanților înainte de începere" />
             <div className="p-5"><RemindersForm offsets={s.institution.settings.reminder_offsets_minutes ?? [1440, 60, 0]} /></div></Card>
         </>}

@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql", "015_public_feedback.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -604,6 +604,21 @@ ok("reamintirea ajunge doar la cei care n-au confirmat", rem === 1);
 ok("reamintirile nu se pot trimite la mai puțin de o oră", !!(await fails("select remind_announcement($1)", [annAck])));
 await asUser(U.rep1);
 ok("un destinatar nu vede lista de confirmări", (await q("select announcement_ack_status($1) as s", [annAck]))[0].s === null);
+await asUser(U.pres);
+
+// ---------- Sesizări anonime (015) ----------
+console.log("Sesizări anonime");
+await asUser(null);
+const [{ id: instId }] = await q("select id from institutions limit 1");
+const [{ id: yrId }] = await q("select id from school_years where is_current limit 1");
+const [pf] = await q("insert into feedback_items (institution_id, school_year_id, author_id, is_public, kind, title, description) values ($1,$2,null,true,'problema','Toaletă defectă','Robinetul nu funcționează de o săptămână') returning id", [instId, yrId]);
+ok("o sesizare anonimă se poate înregistra fără autor", !!pf.id);
+await asUser(U.pres);
+ok("președintele vede sesizarea anonimă", (await q("select 1 from feedback_items where id=$1", [pf.id])).length === 1);
+ok("președintele a primit notificare", (await q("select 1 from notifications where type='feedback_new' and title like '%Toaletă defectă%'")).length === 1);
+await asUser(U.rep1);
+ok("un reprezentant nu vede sesizarea anonimă", (await q("select 1 from feedback_items where id=$1", [pf.id])).length === 0);
+ok("tabelul de evidență a trimiterilor nu e accesibil utilizatorilor", !!(await fails("select 1 from public_submissions")));
 await asUser(U.pres);
 
 // ---------- Anul școlar nou ----------

@@ -73,6 +73,16 @@ export function RemindersForm({ offsets }: { offsets: number[] }) {
   );
 }
 
+export function PublicFeedbackToggle({ enabled, url }: { enabled: boolean; url: string }) {
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-muted">Orice elev din școală poate trimite o sesizare anonimă, fără cont, printr-un link public. Sesizările apar în „Vocea reprezentanților” cu mențiunea „Anonim”. Sunt limitate la 3 pe oră pentru fiecare dispozitiv, iar adresa IP nu se păstrează.</p>
+      {enabled && <p className="break-all rounded-lg border border-line bg-surface2 px-3 py-2 font-mono text-xs">{url}</p>}
+      <ActionButton variant={enabled ? "secondary" : "primary"} action={() => S.togglePublicFeedbackAction(!enabled)}>{enabled ? "Dezactivează formularul public" : "Activează formularul public"}</ActionButton>
+    </div>
+  );
+}
+
 export function NewYearButton() {
   return (
     <ModalForm trigger="Începe un an școlar nou" triggerVariant="secondary" title="An școlar nou" description="Structura anului curent se arhivează cu tot istoricul (ședințe, voturi, măsuri, documente). Se creează o Adunare Generală nouă, cu clasele copiate." action={S.newSchoolYearAction} submitLabel="Începe anul nou" submitVariant="danger">

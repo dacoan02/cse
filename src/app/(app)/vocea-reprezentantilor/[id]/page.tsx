@@ -42,7 +42,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <Card className="space-y-4 p-5 text-sm">
             <div><p className="text-xs font-medium uppercase tracking-wide text-muted">Descrierea situației</p><p className="mt-1 whitespace-pre-line">{f.description}</p></div>
             {f.proposed_solution && <div><p className="text-xs font-medium uppercase tracking-wide text-muted">Propunerea de soluționare</p><p className="mt-1 whitespace-pre-line">{f.proposed_solution}</p></div>}
-            <p className="text-xs text-muted">Trimis de {names[f.author_id] ?? "—"}{cls ? ` · clasa ${cls}` : ""} · {formatDateTime(f.created_at)}</p>
+            <p className="text-xs text-muted">Trimis de {f.author_id ? names[f.author_id] ?? "—" : "Anonim (formular public)"}{cls ? ` · clasa ${cls}` : ""} · {formatDateTime(f.created_at)}</p>
           </Card>
           {(docs ?? []).length > 0 && <Card><CardHeader title="Fișiere atașate" />
             <ul className="divide-y divide-line">{(docs as DocumentRow[]).map((d) => (

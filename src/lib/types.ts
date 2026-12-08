@@ -8,7 +8,7 @@ export type Perm =
 
 export interface Institution {
   id: string; name: string; council_name: string; logo_path: string | null; primary_color: string;
-  settings: { reminder_offsets_minutes?: number[] } & Record<string, unknown>;
+  settings: { reminder_offsets_minutes?: number[]; public_feedback_enabled?: boolean } & Record<string, unknown>;
 }
 export interface SchoolYear { id: string; institution_id: string; label: string; starts_on: string | null; ends_on: string | null; is_current: boolean; archived_at: string | null }
 export interface Profile {
@@ -51,7 +51,7 @@ export interface VoteTallyOption { id: string; label: string; is_abstention: boo
 export interface VoteResult { eligible: number; voted: number; not_voted: number; participation_pct: number; options: VoteTallyOption[]; outcome: string; binding: boolean }
 export interface VoteTally { status: string; is_secret: boolean; eligible: number; voted: number; not_voted: number; participation_pct: number; results_visible: boolean; options: VoteTallyOption[]; outcome: string | null }
 export interface FeedbackItem {
-  id: string; author_id: string; representative_id: string | null; kind: string; title: string; description: string;
+  id: string; author_id: string | null; representative_id: string | null; kind: string; title: string; description: string;
   class_id: string | null; proposed_solution: string | null; importance: "scazut" | "mediu" | "ridicat" | "urgent";
   status: "nou" | "in_analiza" | "acceptat" | "in_solutionare" | "solutionat" | "respins";
   assigned_to: string | null; official_response: string | null; responded_at: string | null; resolved_at: string | null;
