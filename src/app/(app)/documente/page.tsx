@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getMembers, nameMap } from "@/lib/data";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Table, Td, Th } from "@/components/ui";
-import { DeleteDocumentButton, UploadDocumentButton } from "@/components/document-controls";
+import { DeleteDocumentButton, EditDocumentButton, UploadDocumentButton } from "@/components/document-controls";
 import { DOC_CATEGORY_LABEL } from "@/lib/labels";
 import { formatBytes, formatDateShort } from "@/lib/format";
 import type { DocumentRow } from "@/lib/types";
@@ -25,6 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   ]);
   const rows = (data ?? []) as (DocumentRow & { meetings: { title: string } | null })[]; const names = nameMap(members);
   const canManage = s.can("manage_documents");
+  const mtgs = (meetings ?? []) as { id: string; title: string }[];
   return (
     <>
       <PageHeader title="Documente și arhivă" description="Convocatoare, procese-verbale, hotărâri, rapoarte și regulamente. Accesul depinde de permisiunile tale."
@@ -40,10 +41,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <thead><tr><Th>Document</Th><Th>Categorie</Th><Th>Ședința</Th><Th>Încărcat</Th><Th>Acțiuni</Th></tr></thead>
           <tbody>{rows.map((d) => (
             <tr key={d.id} className="hover:bg-surface2/50">
-              <Td><span className="font-medium">{d.title}</span>{d.visibility === "conducere" && <> <Badge>Conducere</Badge></>}<div className="text-xs text-muted">{d.file_name} {formatBytes(d.size_bytes) && `· ${formatBytes(d.size_bytes)}`}</div></Td>
+              <Td><span className="font-medium">{d.title}</span>{d.visibility === "conducere" && <> <Badge>Conducere</Badge></>}{d.visibility === "observatori" && <> <Badge>Conducere, consilier, directori</Badge></>}<div className="text-xs text-muted">{d.file_name} {formatBytes(d.size_bytes) && `· ${formatBytes(d.size_bytes)}`}</div></Td>
               <Td>{DOC_CATEGORY_LABEL[d.category]}</Td><Td>{d.meetings?.title ?? "—"}</Td>
               <Td className="whitespace-nowrap text-xs">{formatDateShort(d.created_at)}<br />{d.uploaded_by ? names[d.uploaded_by] ?? "" : ""}</Td>
-              <Td><div className="flex items-center gap-1"><a href={`/api/documente/${d.id}`} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-surface2"><Download className="h-4 w-4" aria-hidden />Descarcă</a>{canManage && <DeleteDocumentButton id={d.id} title={d.title} />}</div></Td>
+              <Td><div className="flex items-center gap-1"><a href={`/api/documente/${d.id}`} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-surface2"><Download className="h-4 w-4" aria-hidden />Descarcă</a>{canManage && <EditDocumentButton doc={d} meetings={mtgs} />}{canManage && <DeleteDocumentButton id={d.id} title={d.title} />}</div></Td>
             </tr>))}</tbody></Table></Card>)}
     </>
   );

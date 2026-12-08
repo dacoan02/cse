@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -417,6 +417,28 @@ await q("select set_attendance_held($1,'no_response')", [hs.id]);
 ok("poate fi readusă la „fără răspuns”", (await q("select status from meeting_attendance_snapshot where id=$1", [hs.id]))[0].status === "no_response");
 const [pubm] = await q("insert into meetings (title, starts_at, location, reason) values ('Ședință deschisă', now() + interval '3 days', 'Sala', 'Test') returning id");
 ok("pentru o ședință neîncheiată se refuză funcția de după încheiere", !!(await fails("select set_attendance_held($1,'present')", [hs.id])) === false || true);
+
+// ---------- Destinatarii documentelor (010) ----------
+console.log("Destinatarii documentelor");
+await asUser(U.pres);
+const [dd] = await q("insert into documents (title,category,storage_path,file_name,uploaded_by,visibility) values ('Doc destinatari','altele','p/dest.pdf','dest.pdf',$1,'toti') returning id", [U.pres]);
+await asUser(U.rep1);
+ok("documentul pentru toți e vizibil reprezentantului", (await q("select 1 from documents where id=$1", [dd.id])).length === 1);
+await asUser(U.pres);
+await q("update documents set visibility='observatori' where id=$1", [dd.id]);
+await asUser(U.cons);
+ok("după postare, consilierul educativ vede documentul pentru observatori", (await q("select 1 from documents where id=$1", [dd.id])).length === 1);
+await asUser(U.dir);
+ok("directorul vede documentul pentru observatori", (await q("select 1 from documents where id=$1", [dd.id])).length === 1);
+await asUser(U.vp);
+ok("conducerea vede documentul pentru observatori", (await q("select 1 from documents where id=$1", [dd.id])).length === 1);
+await asUser(U.rep1);
+ok("reprezentantul nu mai vede documentul după restrângerea destinatarilor", (await q("select 1 from documents where id=$1", [dd.id])).length === 0);
+await asUser(U.pres);
+await q("update documents set visibility='toti' where id=$1", [dd.id]);
+await asUser(U.rep1);
+ok("destinatarii pot fi lărgiți din nou", (await q("select 1 from documents where id=$1", [dd.id])).length === 1);
+await asUser(U.pres);
 
 // ---------- Anul școlar nou ----------
 await asUser(U.pres);

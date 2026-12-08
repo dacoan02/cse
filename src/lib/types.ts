@@ -35,7 +35,7 @@ export interface AgendaItem { id: string; meeting_id: string; position: number; 
 export interface Participant { id: string; meeting_id: string; representative_id: string | null; profile_id: string | null; status: AttendanceStatus; responded_at: string | null }
 export interface DocumentRow {
   id: string; title: string; description: string | null; category: string; storage_path: string; file_name: string;
-  mime_type: string | null; size_bytes: number | null; visibility: "toti" | "conducere" | "restrans";
+  mime_type: string | null; size_bytes: number | null; visibility: "toti" | "conducere" | "observatori" | "restrans";
   meeting_id: string | null; project_id: string | null; activity_id: string | null; feedback_id: string | null; announcement_id?: string | null;
   uploaded_by: string | null; created_at: string;
 }

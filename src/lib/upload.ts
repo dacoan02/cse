@@ -7,7 +7,7 @@ const ALLOWED = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "od
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 export interface UploadMeta {
-  category: string; folder: string; visibility?: "toti" | "conducere" | "restrans"; title?: string; description?: string;
+  category: string; folder: string; visibility?: "toti" | "conducere" | "observatori" | "restrans"; title?: string; description?: string;
   meeting_id?: string | null; project_id?: string | null; activity_id?: string | null; feedback_id?: string | null; measure_id?: string | null; announcement_id?: string | null;
 }
 

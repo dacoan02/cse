@@ -30,9 +30,25 @@ export async function uploadDocumentAction(fd: FormData): Promise<ActionResult> 
     if (!files.length) throw new ActionError("Alege cel puțin un fișier.");
     await uploadFiles(ctx, files, {
       category: str(fd, "category") || "altele", folder: "arhiva", title: optStr(fd, "title") ?? undefined, description: optStr(fd, "description") ?? undefined,
-      visibility: (str(fd, "visibility") || "toti") as "toti" | "conducere", meeting_id: optStr(fd, "meeting_id"), project_id: optStr(fd, "project_id"), activity_id: optStr(fd, "activity_id"),
+      visibility: docVisibility(fd), meeting_id: optStr(fd, "meeting_id"), project_id: optStr(fd, "project_id"), activity_id: optStr(fd, "activity_id"),
     });
     return { ok: true, message: files.length > 1 ? `${files.length} documente încărcate.` : "Documentul a fost încărcat în arhivă." };
+  });
+}
+function docVisibility(fd: FormData): "toti" | "conducere" | "observatori" {
+  const v = str(fd, "visibility");
+  return v === "conducere" || v === "observatori" ? v : "toti";
+}
+/** Modifică datele și destinatarii unui document deja postat. */
+export async function updateDocumentAction(id: string, fd: FormData): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => {
+    const title = str(fd, "title");
+    if (!title) throw new ActionError("Titlul este obligatoriu.");
+    changed(await supabase.from("documents").update({
+      title, description: optStr(fd, "description"), category: str(fd, "category") || "altele",
+      visibility: docVisibility(fd), meeting_id: optStr(fd, "meeting_id"),
+    }).eq("id", id).is("feedback_id", null).is("announcement_id", null).is("measure_id", null).select("id"));
+    return { ok: true, message: "Documentul și destinatarii au fost actualizați." };
   });
 }
 export async function deleteDocumentAction(id: string): Promise<ActionResult> {
