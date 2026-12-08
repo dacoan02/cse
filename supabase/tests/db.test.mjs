@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -501,6 +501,52 @@ ok("după finalizare semnătura nu mai poate fi retrasă", !!(await fails("selec
 ok("semnarea apare în jurnal", (await q("select 1 from audit_log where action='minutes.signed' and entity_id=$1", [dm.id])).length === 3);
 await asUser(U.rep1);
 ok("participantul a primit notificarea de PV semnat", (await q("select 1 from notifications where type='minutes_signed'")).length === 1);
+await asUser(U.pres);
+
+// ---------- Șabloane, recurență, moțiuni (013) ----------
+console.log("Șabloane și moțiuni");
+await asUser(U.pres);
+await q("insert into agenda_templates (institution_id, name, items, created_by) select institution_id, 'Lunară', E'Deschidere\\nDiverse', id from profiles where id=$1", [U.pres]);
+ok("președintele salvează un șablon", (await q("select 1 from agenda_templates where name='Lunară'")).length === 1);
+await asUser(U.rep1);
+ok("reprezentantul nu vede șabloanele", (await q("select 1 from agenda_templates")).length === 0);
+await asUser(U.pres);
+const [ms] = await q("insert into meetings (title, starts_at, series_id) values ('Ședință seria', now() + interval '9 days', gen_random_uuid()) returning id, series_id");
+ok("ședința poate fi parte dintr-o serie recurentă", ms.series_id !== null);
+const [mm1] = await q("insert into meetings (title, starts_at, location, reason) values ('Ședință moțiuni', now() + interval '2 days', 'Sala', 'Test') returning id");
+await q("select set_meeting_recipients($1, false, $2, '{}')", [mm1.id, [repIds[0], repIds[1]]]);
+await q("select publish_meeting($1)", [mm1.id]);
+await asUser(U.rep1);
+ok("moțiunile se propun doar după începerea ședinței", !!(await fails("select propose_motion($1,'motiune','Pauză','Propun o pauză de 10 minute')", [mm1.id])));
+await asUser(U.pres);
+await q("select start_meeting($1)", [mm1.id]);
+await asUser(U.rep1);
+const [mo1] = await q("select propose_motion($1,'motiune','Pauză','Propun o pauză de 10 minute') as id", [mm1.id]);
+ok("un participant propune o moțiune", !!mo1.id);
+await asUser(U.dir);
+ok("directorul nu poate propune moțiuni", !!(await fails("select propose_motion($1,'motiune','Alta','Altă propunere aici')", [mm1.id])));
+await asUser(U.rep1);
+ok("participantul nu poate pune propunerea la vot", !!(await fails("select motion_to_vote($1, 5)", [mo1.id])));
+await asUser(U.pres);
+const [vt] = await q("select motion_to_vote($1, 5) as v", [mo1.id]);
+ok("organizatorul pune moțiunea la vot", (await q("select status, vote_id from motions where id=$1", [mo1.id]))[0].status === "la_vot");
+await asUser(U.rep1);
+await q("select cast_vote($1, (select id from vote_options where vote_id=$1 and label='Da'))", [vt.v]);
+await asUser(U.pres);
+await q("select close_vote($1)", [vt.v]);
+const [mo1b] = await q("select status from motions where id=$1", [mo1.id]);
+ok("după închiderea votului, moțiunea adoptată se marchează automat", mo1b.status === "adoptata");
+if (mo1b.status === "adoptata") {
+  const nr = (await q("select motion_to_resolution($1) as n", [mo1.id]))[0].n;
+  ok("moțiunea adoptată devine hotărâre numerotată", nr > 0);
+  ok("nu se poate consemna de două ori", !!(await fails("select motion_to_resolution($1)", [mo1.id])));
+} else {
+  ok("o moțiune respinsă nu devine hotărâre", !!(await fails("select motion_to_resolution($1)", [mo1.id])));
+}
+await asUser(U.rep1);
+const [mo2] = await q("select propose_motion($1,'amendament','Termen','Termenul se mută cu o săptămână') as id", [mm1.id]);
+await q("select close_motion($1)", [mo2.id]);
+ok("autorul își poate retrage propunerea", (await q("select status from motions where id=$1", [mo2.id]))[0].status === "retrasa");
 await asUser(U.pres);
 
 // ---------- Anul școlar nou ----------

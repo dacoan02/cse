@@ -3,11 +3,22 @@ import { revalidatePath } from "next/cache";
 import { ActionError, changed, optStr, requireStr, runAction, str, unwrap, type ActionResult } from "@/lib/action";
 import { localInputToIso } from "@/lib/format";
 import { uploadFiles, validFiles } from "@/lib/upload";
+import { randomUUID } from "node:crypto";
+import { MAX_OCCURRENCES, shiftLocal, type Repeat } from "@/lib/recurrence";
 
 const rpc = async (supabase: import("@supabase/supabase-js").SupabaseClient, fn: string, args: Record<string, unknown>) => {
   const { error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
 };
+
+async function saveAgendaTemplate(supabase: import("@supabase/supabase-js").SupabaseClient, userId: string, inst: string, name: string, agenda: string[]) {
+  if (!name || !agenda.length) return;
+  const { error } = await supabase.from("agenda_templates").upsert({ institution_id: inst, name: name.slice(0, 80), items: agenda.join("\n"), created_by: userId }, { onConflict: "institution_id,name" });
+  if (error) throw new ActionError(error.message);
+}
+export async function deleteAgendaTemplateAction(id: string): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => { changed(await supabase.from("agenda_templates").delete().eq("id", id).select("id")); return { ok: true, message: "Șablonul a fost șters." }; });
+}
 
 export async function saveMeetingAction(fd: FormData): Promise<ActionResult> {
   return runAction(async (ctx) => {
@@ -48,12 +59,32 @@ export async function saveMeetingAction(fd: FormData): Promise<ActionResult> {
     if (conv.length) await uploadFiles(ctx, conv, { category: "convocator", folder: "sedinte", meeting_id: meetingId, title: `Convocator – ${title}` });
     if (att.length) await uploadFiles(ctx, att, { category: "altele", folder: "sedinte", meeting_id: meetingId });
 
+    await saveAgendaTemplate(supabase, session.userId, session.institution.id, str(fd, "template_name"), agenda);
+
+    // Ședințe recurente: doar la crearea unei ședințe noi. Repetările rămân ciorne, ca să le publici pe rând.
+    let extra = 0;
+    const repeat = (str(fd, "repeat") || "none") as Repeat;
+    if (!id && repeat !== "none") {
+      const count = Math.min(Math.max(parseInt(str(fd, "repeat_count") || "1", 10) || 1, 1), MAX_OCCURRENCES - 1);
+      const series = randomUUID();
+      unwrap(await supabase.from("meetings").update({ series_id: series }).eq("id", meetingId).select("id"));
+      for (let i = 1; i <= count; i++) {
+        const s2 = localInputToIso(shiftLocal(startsRaw, repeat, i));
+        const e2 = endRaw ? localInputToIso(shiftLocal(endRaw, repeat, i)) : null;
+        const copy = unwrap(await supabase.from("meetings").insert({ ...row, starts_at: s2, expected_end_at: e2, series_id: series, created_by: session.userId }).select("id").single()) as { id: string };
+        if (agenda.length) unwrap(await supabase.from("agenda_items").insert(agenda.map((t, k) => ({ meeting_id: copy.id, position: k + 1, title: t }))).select("id"));
+        await rpc(supabase, "set_meeting_recipients", { p_meeting: copy.id, p_all_reps: false, p_rep_ids: repIds, p_profile_ids: profileIds });
+        extra++;
+      }
+    }
+
     if (intent === "publish") {
       const { data: m } = await supabase.from("meetings").select("status").eq("id", meetingId).single();
       if (m?.status === "draft") await rpc(supabase, "publish_meeting", { p_meeting: meetingId });
     }
     revalidatePath("/sedinte");
-    return { ok: true, message: intent === "publish" ? "Ședința a fost publicată, iar participanții au fost notificați." : "Ședința a fost salvată.", redirectTo: `/sedinte/${meetingId}` };
+    const base = intent === "publish" ? "Ședința a fost publicată, iar participanții au fost notificați." : "Ședința a fost salvată.";
+    return { ok: true, message: extra ? `${base} Au fost create încă ${extra} ședințe recurente, ca ciorne: le publici pe rând din lista de ședințe.` : base, redirectTo: `/sedinte/${meetingId}` };
   });
 }
 
@@ -98,10 +129,11 @@ export async function setAttendanceHeldAction(snapshotId: string, status: "prese
   return runAction(async ({ supabase }) => { await rpc(supabase, "set_attendance_held", { p_snapshot: snapshotId, p_status: status }); return { ok: true, message: "Prezența a fost corectată. Modificarea este înregistrată în jurnal." }; });
 }
 export async function saveAgendaAction(meetingId: string, fd: FormData): Promise<ActionResult> {
-  return runAction(async ({ supabase }) => {
+  return runAction(async ({ supabase, session }) => {
     const agenda = str(fd, "agenda").split("\n").map((l) => l.trim()).filter(Boolean);
     unwrap(await supabase.from("agenda_items").delete().eq("meeting_id", meetingId).select("id"));
     if (agenda.length) unwrap(await supabase.from("agenda_items").insert(agenda.map((t, i) => ({ meeting_id: meetingId, position: i + 1, title: t }))).select("id"));
+    await saveAgendaTemplate(supabase, session.userId, session.institution.id, str(fd, "template_name"), agenda);
     if (str(fd, "notify") === "on") await rpc(supabase, "announce_agenda", { p_meeting: meetingId });
     return { ok: true, message: str(fd, "notify") === "on" ? "Ordinea de zi a fost salvată și publicată participanților." : "Ordinea de zi a fost salvată." };
   });

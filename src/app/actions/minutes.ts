@@ -56,3 +56,27 @@ export async function signMinutesAction(meetingId: string): Promise<ActionResult
 export async function withdrawMinutesSignatureAction(meetingId: string): Promise<ActionResult> {
   return runAction(async ({ supabase }) => { await rpc(supabase, "withdraw_minutes_signature", { p_meeting: meetingId }); return { ok: true, message: "Semnătura a fost retrasă." }; });
 }
+
+// ---------- Moțiuni și amendamente ----------
+export async function proposeMotionAction(meetingId: string, fd: FormData): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => {
+    await rpc(supabase, "propose_motion", { p_meeting: meetingId, p_kind: str(fd, "kind") || "motiune", p_title: str(fd, "title"), p_text: str(fd, "text") });
+    return { ok: true, message: "Propunerea a fost depusă. Organizatorul o poate pune la vot." };
+  });
+}
+export async function motionToVoteAction(motionId: string, fd: FormData): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => {
+    const minutes = parseInt(str(fd, "minutes") || "10", 10) || 10;
+    await rpc(supabase, "motion_to_vote", { p_motion: motionId, p_minutes: minutes });
+    return { ok: true, message: `Votul a fost deschis pentru ${minutes} minute. Reprezentanții au fost notificați.` };
+  });
+}
+export async function closeMotionAction(motionId: string): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => { await rpc(supabase, "close_motion", { p_motion: motionId }); return { ok: true, message: "Propunerea a fost retrasă." }; });
+}
+export async function motionToResolutionAction(motionId: string): Promise<ActionResult> {
+  return runAction(async ({ supabase }) => {
+    const n = await rpc<number>(supabase, "motion_to_resolution", { p_motion: motionId });
+    return { ok: true, message: `Consemnată ca hotărârea nr. ${n}.` };
+  });
+}

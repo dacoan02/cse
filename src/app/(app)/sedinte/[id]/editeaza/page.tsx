@@ -17,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!data) notFound();
   const m = data as Meeting;
   if (m.status === "held" || m.status === "cancelled") redirect(`/sedinte/${id}`);
-  const [{ reps, leaders }, { data: agenda }, { data: parts }] = await Promise.all([
+  const [{ reps, leaders, templates }, { data: agenda }, { data: parts }] = await Promise.all([
     getMeetingFormData(supabase, s.year?.id),
     supabase.from("agenda_items").select("title").eq("meeting_id", id).order("position"),
     supabase.from("meeting_participants").select("representative_id,profile_id").eq("meeting_id", id),
@@ -29,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <>
       <PageHeader title="Modifică ședința" description={m.title} />
       <Card className="p-5 sm:p-6">
-        <MeetingForm reps={reps} leaders={leaders} selectedReps={selReps} selectedProfiles={selProfiles}
+        <MeetingForm templates={templates} reps={reps} leaders={leaders} selectedReps={selReps} selectedProfiles={selProfiles}
           values={{ id: m.id, status: m.status, title: m.title, meeting_type: m.meeting_type, starts_at: isoToLocalInput(m.starts_at), expected_end_at: isoToLocalInput(m.expected_end_at),
             location: m.location ?? "", mode: m.mode, online_link: m.online_link ?? "", reason: m.reason ?? "", description: m.description ?? "", agenda: (agenda ?? []).map((a: any) => a.title).join("\n") }} />
       </Card>

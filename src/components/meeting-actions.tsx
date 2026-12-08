@@ -5,6 +5,7 @@ import { ModalForm } from "@/components/modal";
 import { Field, Textarea, Input, Select, Checkbox, buttonClass } from "@/components/ui";
 import type { ClientActionResult } from "@/components/action-form";
 import { DOC_CATEGORY_LABEL } from "@/lib/labels";
+import { AgendaTemplatePicker, type AgendaTemplate } from "@/components/agenda-template-picker";
 
 type Act = () => Promise<ClientActionResult>;
 type FAct = (fd: FormData) => Promise<ClientActionResult>;
@@ -33,10 +34,11 @@ export function MeetingActions({ id, status, archived, canManage, publish, start
   );
 }
 
-export function AgendaEditor({ agenda, action, canNotify }: { agenda: string; action: FAct; canNotify: boolean }) {
+export function AgendaEditor({ agenda, action, canNotify, templates = [] }: { agenda: string; action: FAct; canNotify: boolean; templates?: AgendaTemplate[] }) {
   return (
     <ModalForm trigger="Editează ordinea de zi" triggerVariant="secondary" triggerSize="sm" title="Ordinea de zi" description="Un punct pe rând." action={action} successMessage="Ordinea de zi a fost salvată.">
       <Field label="Puncte" htmlFor="agenda"><Textarea id="agenda" name="agenda" rows={8} defaultValue={agenda} /></Field>
+      <AgendaTemplatePicker templates={templates} targetId="agenda" />
       {canNotify && <Checkbox name="notify" label="Notifică participanții că ordinea de zi a fost actualizată" />}
     </ModalForm>
   );

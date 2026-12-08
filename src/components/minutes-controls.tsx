@@ -39,3 +39,26 @@ export function SignMinutesButton({ action, label }: { action: Act; label: strin
 export function WithdrawSignatureButton({ action }: { action: Act }) {
   return <ConfirmAction size="sm" triggerVariant="ghost" variant="primary" action={action} title="Retrage semnătura" description="Procesul-verbal poate fi din nou modificat, iar semnătura va trebui reluată." confirmLabel="Retrage" successMessage="Semnătura a fost retrasă.">Retrage semnătura</ConfirmAction>;
 }
+
+export function ProposeMotionButton({ action }: { action: FAct }) {
+  return (
+    <ModalForm trigger="Propune o moțiune sau un amendament" triggerVariant="secondary" triggerSize="sm" title="Propunere în ședință" description="Organizatorul o poate pune la vot imediat, iar rezultatul apare automat." action={action} submitLabel="Depune propunerea">
+      <Field label="Tipul" htmlFor="mo-k"><Select id="mo-k" name="kind" defaultValue="motiune"><option value="motiune">Moțiune</option><option value="amendament">Amendament</option></Select></Field>
+      <Field label="Titlu scurt" htmlFor="mo-t" required><input id="mo-t" name="title" required minLength={3} maxLength={160} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm" /></Field>
+      <Field label="Textul propunerii" htmlFor="mo-x" required><Textarea id="mo-x" name="text" rows={4} required minLength={3} maxLength={2000} /></Field>
+    </ModalForm>
+  );
+}
+export function MotionToVoteButton({ action }: { action: FAct }) {
+  return (
+    <ModalForm trigger="Pune la vot" triggerVariant="primary" triggerSize="sm" title="Pune propunerea la vot" description="Se deschide un vot Da / Nu / Abținere pentru reprezentanți, legat de această ședință." action={action} submitLabel="Deschide votul">
+      <Field label="Durata votului (minute)" htmlFor="mv-m"><input id="mv-m" name="minutes" type="number" min={1} max={240} defaultValue={10} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm" /></Field>
+    </ModalForm>
+  );
+}
+export function CloseMotionButton({ action }: { action: Act }) {
+  return <ConfirmAction size="sm" triggerVariant="ghost" variant="primary" action={action} title="Retrage propunerea" description="Propunerea nu va mai putea fi pusă la vot." confirmLabel="Retrage" successMessage="Retrasă.">Retrage</ConfirmAction>;
+}
+export function MotionToResolutionButton({ action }: { action: Act }) {
+  return <ConfirmAction size="sm" triggerVariant="secondary" variant="primary" action={action} title="Consemnează ca hotărâre" description="Propunerea adoptată primește următorul număr de hotărâre și apare în procesul-verbal." confirmLabel="Consemnează" successMessage="Consemnată.">Consemnează ca hotărâre</ConfirmAction>;
+}

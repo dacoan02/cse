@@ -15,7 +15,7 @@ import { ATTENDANCE_TONE, MEETING_TONE, VOTE_TONE } from "@/lib/tones";
 import { formatBytes, formatDateTime, formatTime } from "@/lib/format";
 import * as A from "@/app/actions/meetings";
 import * as MA from "@/app/actions/minutes";
-import { AddResolutionButton, EditResolutionButton, DeleteResolutionButton, MinutesEditor, SignMinutesButton, WithdrawSignatureButton } from "@/components/minutes-controls";
+import { AddResolutionButton, EditResolutionButton, DeleteResolutionButton, MinutesEditor, SignMinutesButton, WithdrawSignatureButton, ProposeMotionButton, MotionToVoteButton, CloseMotionButton, MotionToResolutionButton } from "@/components/minutes-controls";
 import type { DocumentRow, Meeting, Vote } from "@/lib/types";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +25,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { data } = await supabase.from("meetings").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const m = data as Meeting;
-  const [agendaR, partsR, docsR, votesR, snapR, members, dirR, resR, minR] = await Promise.all([
+  const [agendaR, partsR, docsR, votesR, snapR, members, dirR, resR, motR, tplR, minR] = await Promise.all([
     supabase.from("agenda_items").select("*").eq("meeting_id", id).order("position"),
     supabase.from("meeting_participants").select("id,status,responded_at,profile_id,representative_id,delegate_name,response_note,representatives(full_name,classes(name))").eq("meeting_id", id),
     supabase.from("documents").select("*").eq("meeting_id", id).order("created_at"),
@@ -34,6 +34,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     getMembers(supabase),
     supabase.from("assembly_directory").select("profile_id,full_name,class_name"),
     supabase.from("resolutions").select("*").eq("meeting_id", id).order("number"),
+    supabase.from("motions").select("*").eq("meeting_id", id).order("created_at"),
+    s.isLeadership ? supabase.from("agenda_templates").select("id,name,items").order("name") : Promise.resolve({ data: [] }),
     s.canFollow ? supabase.from("meeting_minutes").select("*").eq("meeting_id", id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const dir = new Map(((dirR.data ?? []) as any[]).map((d) => [d.profile_id as string, d]));
@@ -46,20 +48,24 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const names = nameMap(members);
   const resolutions = (resR.data ?? []) as { id: string; number: number; text: string; vote_id: string | null }[];
   const minutes = minR.data as any;
+  const motions = (motR.data ?? []) as { id: string; kind: string; title: string; text: string; status: string; vote_id: string | null; resolution_id: string | null; proposed_by: string | null }[];
+  const templates = (tplR.data ?? []) as { id: string; name: string; items: string }[];
+  const MOTION_STATUS: Record<string, string> = { propusa: "Propusă", la_vot: "La vot", adoptata: "Adoptată", respinsa: "Respinsă", retrasa: "Retrasă" };
   const signed = !!(minutes?.secretary_signed_at || minutes?.president_signed_at);
   const finalized = !!minutes?.document_id;
   const canResolve = canManage && (m.status === "in_progress" || m.status === "held") && !signed;
   const me = parts.find((p) => p.profile_id === s.userId);
   const open = m.status === "published" || m.status === "in_progress";
+  const canMotion = m.status === "in_progress" && !s.isObserver && (me || s.isLeadership);
   const showQuorum = m.status !== "draft" && m.status !== "cancelled" && (s.canFollow || !!me);
   const agendaText = agenda.map((a: any) => a.title).join("\n");
 
   return (
     <>
-      <RealtimeRefresh tables={["meetings", "meeting_participants"]} filter={{ meetings: `id=eq.${id}`, meeting_participants: `meeting_id=eq.${id}` }} />
+      <RealtimeRefresh tables={["meetings", "meeting_participants", "motions"]} filter={{ meetings: `id=eq.${id}`, meeting_participants: `meeting_id=eq.${id}`, motions: `meeting_id=eq.${id}` }} />
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-2">{m.title} {m.is_demo && <DemoBadge />}</span>}
-        description={<span className="flex flex-wrap items-center gap-2"><Badge tone={MEETING_TONE[m.status]}>{MEETING_STATUS_LABEL[m.status]}</Badge><Badge>{MEETING_TYPE_LABEL[m.meeting_type]}</Badge><Badge>{MODE_LABEL[m.mode]}</Badge></span>}
+        description={<span className="flex flex-wrap items-center gap-2"><Badge tone={MEETING_TONE[m.status]}>{MEETING_STATUS_LABEL[m.status]}</Badge><Badge>{MEETING_TYPE_LABEL[m.meeting_type]}</Badge><Badge>{MODE_LABEL[m.mode]}</Badge>{m.series_id && <Badge>Ședință recurentă</Badge>}</span>}
         actions={<MeetingActions id={id} status={m.status} archived={m.archived} canManage={canManage}
           publish={A.publishMeetingAction.bind(null, id)} start={A.startMeetingAction.bind(null, id)} cancel={A.cancelMeetingAction.bind(null, id)}
           finish={A.finishMeetingAction.bind(null, id)} remove={A.deleteDraftMeetingAction.bind(null, id)} archive={A.archiveMeetingAction.bind(null, id, !m.archived)} />} />
@@ -83,7 +89,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </Card>
 
           <Card>
-            <CardHeader title="Ordinea de zi" action={(s.can("edit_agenda") || canManage) && open || (s.can("edit_agenda") && m.status === "draft") ? <AgendaEditor agenda={agendaText} action={A.saveAgendaAction.bind(null, id)} canNotify={open} /> : undefined} />
+            <CardHeader title="Ordinea de zi" action={(s.can("edit_agenda") || canManage) && open || (s.can("edit_agenda") && m.status === "draft") ? <AgendaEditor agenda={agendaText} action={A.saveAgendaAction.bind(null, id)} canNotify={open} templates={templates} /> : undefined} />
             <div className="p-5">{agenda.length === 0 ? <p className="text-sm text-muted">Ordinea de zi nu a fost încă publicată.</p> :
               <ol className="list-decimal space-y-1.5 pl-5 text-sm">{agenda.map((a: any) => <li key={a.id}>{a.title}</li>)}</ol>}</div>
           </Card>
@@ -109,6 +115,25 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 <Link href={`/voturi/${v.id}`} className="font-medium text-brand hover:underline">{v.title}</Link>
                 <span className="flex items-center gap-2">{v.result?.outcome && <span className="text-muted">{v.result.outcome}</span>}<Badge tone={VOTE_TONE[v.status]}>{VOTE_STATUS_LABEL[v.status]}</Badge></span>
               </li>))}</ul>
+          </Card>}
+
+          {(m.status === "in_progress" || (m.status === "held" && motions.length > 0)) && <Card>
+            <CardHeader title="Moțiuni și amendamente" subtitle="Propuse în timpul ședinței; organizatorul le poate pune la vot pe loc." action={canMotion ? <ProposeMotionButton action={MA.proposeMotionAction.bind(null, id)} /> : undefined} />
+            <ul className="divide-y divide-line">
+              {motions.length === 0 && <li className="p-5 text-sm text-muted">Nicio propunere până acum.</li>}
+              {motions.map((mo) => (
+                <li key={mo.id} className="space-y-1 px-5 py-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2"><Badge>{mo.kind === "motiune" ? "Moțiune" : "Amendament"}</Badge><span className="font-medium">{mo.title}</span><Badge tone={mo.status === "adoptata" ? "ok" : mo.status === "respinsa" ? "bad" : mo.status === "la_vot" ? "brand" : "neutral"}>{MOTION_STATUS[mo.status]}</Badge>{mo.proposed_by && <span className="text-xs text-muted">propusă de {names[mo.proposed_by] ?? dir.get(mo.proposed_by)?.full_name ?? "un participant"}</span>}</div>
+                  <p className="whitespace-pre-line text-muted">{mo.text}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {mo.status === "propusa" && canManage && m.status === "in_progress" && <MotionToVoteButton action={MA.motionToVoteAction.bind(null, mo.id)} />}
+                    {mo.status === "propusa" && (canManage || mo.proposed_by === s.userId) && <CloseMotionButton action={MA.closeMotionAction.bind(null, mo.id)} />}
+                    {mo.vote_id && <Link href={`/voturi/${mo.vote_id}`} className="text-brand hover:underline">Vezi votul</Link>}
+                    {mo.status === "adoptata" && !mo.resolution_id && canResolve && <MotionToResolutionButton action={MA.motionToResolutionAction.bind(null, mo.id)} />}
+                    {mo.resolution_id && <span className="text-xs text-muted">Consemnată ca hotărâre</span>}
+                  </div>
+                </li>))}
+            </ul>
           </Card>}
 
           {(m.status === "held" || m.status === "in_progress") && <Card>

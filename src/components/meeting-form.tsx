@@ -4,13 +4,15 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Field, Input, Select, Textarea, Alert } from "@/components/ui";
 import { RecipientPicker } from "@/components/recipient-picker";
 import { saveMeetingAction } from "@/app/actions/meetings";
+import { AgendaTemplatePicker, type AgendaTemplate } from "@/components/agenda-template-picker";
 
 export interface MeetingFormValues {
   id?: string; title?: string; meeting_type?: string; starts_at?: string; expected_end_at?: string; location?: string; mode?: string;
   online_link?: string; reason?: string; description?: string; agenda?: string; status?: string;
 }
 
-export function MeetingForm({ values = {}, reps, leaders, selectedReps, selectedProfiles }: {
+export function MeetingForm({ values = {}, reps, leaders, selectedReps, selectedProfiles, templates = [] }: {
+  templates?: AgendaTemplate[];
   values?: MeetingFormValues;
   reps: { id: string; name: string; cls: string; hasAccount: boolean }[];
   leaders: { id: string; name: string; roleLabel: string }[];
@@ -37,6 +39,13 @@ export function MeetingForm({ values = {}, reps, leaders, selectedReps, selected
         <Field label="Motivul convocării" htmlFor="reason" className="sm:col-span-2"><Textarea id="reason" name="reason" rows={2} defaultValue={values.reason} /></Field>
         <Field label="Descrierea ședinței" htmlFor="description" className="sm:col-span-2"><Textarea id="description" name="description" rows={3} defaultValue={values.description} /></Field>
         <Field label="Ordinea de zi" htmlFor="agenda" hint="Câte un punct pe fiecare rând." className="sm:col-span-2"><Textarea id="agenda" name="agenda" rows={5} defaultValue={values.agenda} /></Field>
+        <div className="sm:col-span-2"><AgendaTemplatePicker templates={templates} targetId="agenda" /></div>
+        {!values.id && <div className="grid gap-4 rounded-xl border border-line p-3 sm:col-span-2 sm:grid-cols-2">
+          <Field label="Repetă ședința" htmlFor="repeat" hint="Repetările se creează ca ciorne; le publici pe rând.">
+            <Select id="repeat" name="repeat" defaultValue="none"><option value="none">Nu se repetă</option><option value="weekly">În fiecare săptămână</option><option value="biweekly">La două săptămâni</option><option value="monthly">În fiecare lună</option></Select>
+          </Field>
+          <Field label="Câte ședințe în plus" htmlFor="repeat_count" hint="Între 1 și 11, pe lângă prima."><Input id="repeat_count" name="repeat_count" type="number" min={1} max={11} defaultValue={3} /></Field>
+        </div>}
       </div>
       <RecipientPicker reps={reps} leaders={leaders} selectedReps={selectedReps} selectedProfiles={selectedProfiles} />
       <div className="grid gap-4 sm:grid-cols-2">

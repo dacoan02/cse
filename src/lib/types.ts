@@ -29,7 +29,7 @@ export interface Meeting {
   online_link: string | null; reason: string | null; description: string | null; status: MeetingStatus; archived: boolean;
   started_at: string | null; ended_at: string | null; decisions: string | null; cancelled_reason: string | null;
   q_total: number; q_required: number; q_present: number; q_absent: number; q_pending: number; q_met: boolean;
-  is_demo: boolean; created_by: string | null;
+  is_demo: boolean; created_by: string | null; series_id?: string | null;
 }
 export interface AgendaItem { id: string; meeting_id: string; position: number; title: string; description: string | null }
 export interface Participant { id: string; meeting_id: string; representative_id: string | null; profile_id: string | null; status: AttendanceStatus; responded_at: string | null }
