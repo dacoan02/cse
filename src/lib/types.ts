@@ -70,7 +70,7 @@ export interface Activity {
   id: string; title: string; description: string | null; starts_at: string; ends_at: string | null; location: string | null;
   status: "planificata" | "in_desfasurare" | "finalizata" | "anulata"; responsible_id: string | null; is_demo: boolean;
 }
-export interface Announcement { id: string; title: string; content: string; author_id: string | null; audience: "toti" | "conducere" | "selectie"; pinned: boolean; published_at: string; is_demo: boolean }
+export interface Announcement { id: string; title: string; content: string; author_id: string | null; audience: "toti" | "conducere" | "selectie"; pinned: boolean; published_at: string; is_demo: boolean; kind?: string; share_text?: string | null; require_ack?: boolean; reminders_count?: number }
 export interface NotificationRow { id: string; type: string; title: string; body: string | null; link: string | null; is_read: boolean; is_archived: boolean; created_at: string }
 export interface AdminMeasure {
   id: string; representative_id: string; kind: "mustrare" | "avertisment" | "demitere"; reason: string;

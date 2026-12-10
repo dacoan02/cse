@@ -3,9 +3,9 @@ import { requireNotObserver } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getClasses, getMembers, nameMap } from "@/lib/data";
 import { Badge, Card, DemoBadge, EmptyState, PageHeader } from "@/components/ui";
-import { AnnouncementActions, PublishAnnouncementButton, AckButton, AckStatus, type AckRow } from "@/components/announcement-controls";
+import { AnnouncementActions, PublishAnnouncementButton, AckButton, AckStatus, CopyMessage, type AckRow } from "@/components/announcement-controls";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
-import { AUDIENCE_LABEL, ROLE_LABEL } from "@/lib/labels";
+import { ANNOUNCEMENT_KIND_LABEL, AUDIENCE_LABEL, ROLE_LABEL } from "@/lib/labels";
 import { formatDateTime } from "@/lib/format";
 import type { Announcement, DocumentRow } from "@/lib/types";
 
@@ -21,7 +21,7 @@ export default async function Page() {
     getClasses(supabase, s.year?.id),
     supabase.from("announcement_acks").select("announcement_id").eq("user_id", s.userId),
   ]);
-  const rows = (data ?? []) as (Announcement & { require_ack?: boolean })[]; const names = nameMap(members);
+  const rows = (data ?? []) as Announcement[]; const names = nameMap(members);
   const acked = new Set(((myAcks ?? []) as { announcement_id: string }[]).map((a) => a.announcement_id));
   const status = new Map<string, AckRow[]>();
   await Promise.all(rows.filter((a) => a.require_ack).map(async (a) => { const r = await supabase.rpc("announcement_ack_status", { p_id: a.id }); if (Array.isArray(r.data)) status.set(a.id, r.data as AckRow[]); }));
@@ -38,13 +38,14 @@ export default async function Page() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">{a.pinned && <Pin className="h-4 w-4 text-brand" aria-label="Fixat" />}{a.title} {a.is_demo && <DemoBadge />}</h2>
-                  <p className="mt-0.5 text-xs text-muted">{a.author_id ? names[a.author_id] ?? "Conducere" : "Conducere"} · {formatDateTime(a.published_at)} · <Badge>{AUDIENCE_LABEL[a.audience]}</Badge></p>
+                  <p className="mt-0.5 text-xs text-muted">{a.author_id ? names[a.author_id] ?? "Conducere" : "Conducere"} · {formatDateTime(a.published_at)} · <Badge>{AUDIENCE_LABEL[a.audience]}</Badge>{a.kind && a.kind !== "informare" && <> <Badge>{ANNOUNCEMENT_KIND_LABEL[a.kind] ?? a.kind}</Badge></>}</p>
                 </div>
                 {canPublish && <AnnouncementActions id={a.id} pinned={a.pinned} />}
               </div>
               <p className="mt-3 whitespace-pre-line text-sm">{a.content}</p>
-              {a.require_ack && a.author_id !== s.userId && (acked.has(a.id) ? <p className="mt-3 text-xs text-ok">✓ Ai confirmat că ai citit acest anunț.</p> : <div className="mt-3"><AckButton id={a.id} /></div>)}
-              {a.require_ack && status.has(a.id) && <AckStatus id={a.id} rows={status.get(a.id)!} />}
+              {a.kind === "de_transmis" && a.author_id !== s.userId && <CopyMessage text={a.share_text || a.content} />}
+              {a.require_ack && a.author_id !== s.userId && (acked.has(a.id) ? <p className="mt-3 text-xs text-ok">{a.kind === "de_transmis" ? "✓ Ai bifat că ai transmis mesajul clasei." : "✓ Ai confirmat că ai citit acest anunț."}</p> : <div className="mt-3"><AckButton id={a.id} forward={a.kind === "de_transmis"} /></div>)}
+              {a.require_ack && status.has(a.id) && <AckStatus id={a.id} rows={status.get(a.id)!} forward={a.kind === "de_transmis"} reminders={a.reminders_count ?? 0} />}
               {((docs ?? []) as DocumentRow[]).filter((d) => d.announcement_id === a.id).map((d) => (
                 <a key={d.id} href={`/api/documente/${d.id}`} className="mt-3 mr-2 inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-surface2"><Download className="h-4 w-4" aria-hidden />{d.file_name}</a>))}
             </Card>))}

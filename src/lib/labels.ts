@@ -33,6 +33,7 @@ export const PROJECT_STATUS_LABEL: Record<string, string> = {
 };
 export const ACTIVITY_STATUS_LABEL: Record<string, string> = { planificata: "Planificată", in_desfasurare: "În desfășurare", finalizata: "Finalizată", anulata: "Anulată" };
 export const TASK_STATUS_LABEL: Record<string, string> = { de_facut: "De făcut", in_lucru: "În lucru", finalizat: "Finalizat" };
+export const ANNOUNCEMENT_KIND_LABEL: Record<string, string> = { informare: "Informare", urgent: "Urgent", convocare: "Convocare", eveniment: "Eveniment", de_transmis: "De transmis elevilor din clasă" };
 export const AUDIENCE_LABEL: Record<string, string> = { toti: "Întreaga Adunare Generală", conducere: "Doar conducerea", selectie: "Grup selectat" };
 export const DOC_CATEGORY_LABEL: Record<string, string> = {
   convocator: "Convocatoare", proces_verbal: "Procese-verbale", ordine_zi: "Ordini de zi", hotarare: "Hotărâri și decizii",

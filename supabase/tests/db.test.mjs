@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql", "015_public_feedback.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql", "015_public_feedback.sql", "016_announcement_kinds.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -601,9 +601,25 @@ const st = (await q("select announcement_ack_status($1) as s", [annAck]))[0].s;
 ok("autorul vede cine a confirmat și cine nu (1 din 2)", st.length === 2 && st.filter((x) => x.at).length === 1);
 const rem = (await q("select remind_announcement($1) as n", [annAck]))[0].n;
 ok("reamintirea ajunge doar la cei care n-au confirmat", rem === 1);
-ok("reamintirile nu se pot trimite la mai puțin de o oră", !!(await fails("select remind_announcement($1)", [annAck])));
+ok("dublul clic pe reamintire e oprit (un minut)", !!(await fails("select remind_announcement($1)", [annAck])));
+await q("update announcements set last_reminded_at = now() - interval '2 minutes' where id=$1", [annAck]);
+ok("după un minut se poate renotifica din nou", (await q("select remind_announcement($1) as n", [annAck]))[0].n === 1);
 await asUser(U.rep1);
 ok("un destinatar nu vede lista de confirmări", (await q("select announcement_ack_status($1) as s", [annAck]))[0].s === null);
+await asUser(U.pres);
+
+// ---------- Anunțuri de transmis claselor (016) ----------
+console.log("Anunțuri de transmis");
+await asUser(U.pres);
+const [{ publish_announcement: fw }] = await q("select publish_announcement('Concurs','Vă rugăm transmiteți','toti', false, '{}', false, '{}', 'de_transmis', 'Salut! Concurs luni la 14.')");
+const fwRow = (await q("select kind, require_ack, share_text from announcements where id=$1", [fw]))[0];
+ok("anunțul de transmis cere automat confirmare și păstrează mesajul de copiat", fwRow.kind === "de_transmis" && fwRow.require_ack === true && fwRow.share_text.startsWith("Salut"));
+ok("anunțul de transmis nu poate fi doar pentru conducere", !!(await fails("select publish_announcement('X','Y','conducere', false, '{}', false, '{}', 'de_transmis', null)")));
+ok("tip de anunț invalid e respins", !!(await fails("select publish_announcement('X','Y','toti', false, '{}', false, '{}', 'altceva', null)")));
+await asUser(U.rep1);
+ok("reprezentanții primesc notificare „De transmis clasei”", (await q("select 1 from notifications where title like 'De transmis clasei: Concurs%'")).length >= 1);
+await q("select ack_announcement($1)", [fw]);
+ok("reprezentantul bifează că a transmis", (await q("select 1 from announcement_acks where announcement_id=$1 and user_id=$2", [fw, U.rep1])).length === 1);
 await asUser(U.pres);
 
 // ---------- Sesizări anonime (015) ----------
