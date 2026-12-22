@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql", "015_public_feedback.sql", "016_announcement_kinds.sql", "017_chat.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql", "015_public_feedback.sql", "016_announcement_kinds.sql", "017_chat.sql", "018_chat_notify_every_message.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -627,7 +627,7 @@ ok("reprezentantul a primit o singură notificare de chat", (await q("select 1 f
 await asUser(U.pres);
 await q("select send_chat_message($1, 'Încă un mesaj')", [gAll.id]);
 await asUser(U.rep1);
-ok("notificările de chat nu se înmulțesc cât timp nu a deschis grupul", (await q("select 1 from notifications where type='chat' and user_id=$1", [U.rep1])).length === 1);
+ok("fiecare mesaj notifică din nou, dar în listă rămâne o singură intrare, cea mai nouă", (await q("select body from notifications where type='chat' and user_id=$1", [U.rep1])).length === 1 && (await q("select body from notifications where type='chat' and user_id=$1", [U.rep1]))[0].body.includes("Încă un mesaj"));
 await q("select send_chat_message($1, 'Salut!')", [gAll.id]);
 await q("select mark_chat_read($1)", [gAll.id]);
 ok("deschiderea grupului marchează notificarea ca citită", (await q("select 1 from notifications where type='chat' and user_id=$1 and is_read=false", [U.rep1])).length === 0);
