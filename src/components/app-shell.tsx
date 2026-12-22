@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, FolderKanban, Megaphone, FileText,
+  LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, MessageCircle, FolderKanban, Megaphone, FileText,
   BarChart3, ShieldAlert, History, Settings, ScrollText, ListChecks, Bell, Menu, X, Sun, Moon, LogOut, Landmark, ArrowLeftRight,
 } from "lucide-react";
 import { Avatar } from "@/components/ui";
@@ -12,7 +12,7 @@ import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { useToast } from "@/components/toast";
 import { switchProfileAction } from "@/app/actions/settings";
 
-const ICONS = { LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, FolderKanban, Megaphone, FileText, BarChart3, ShieldAlert, History, Settings, ScrollText, ListChecks };
+const ICONS = { LayoutDashboard, Users, CalendarDays, Calendar, Vote, MessageSquareText, MessageCircle, FolderKanban, Megaphone, FileText, BarChart3, ShieldAlert, History, Settings, ScrollText, ListChecks };
 export interface NavItem { href: string; label: string; icon: keyof typeof ICONS }
 
 export function AppShell({ nav, userName, roleLabel, altRoleLabel, councilName, institutionName, unread, userId, logo, children }: {

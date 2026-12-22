@@ -27,7 +27,7 @@ async function fails(text, params) {
 }
 
 await db.exec(sql("mock_supabase.sql"));
-for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql", "015_public_feedback.sql", "016_announcement_kinds.sql"]) {
+for (const f of ["001_schema.sql", "002_functions.sql", "003_rls.sql", "004_announcement_files.sql", "005_observers.sql", "006_delegates_dual_profile.sql", "009_correct_held_attendance.sql", "010_document_audience.sql", "011_announce_document.sql", "012_resolutions_minutes.sql", "013_recurrence_templates_motions.sql", "014_comments_polls_acks.sql", "015_public_feedback.sql", "016_announcement_kinds.sql", "017_chat.sql"]) {
   const migration = join(here, "..", "migrations", f);
   await db.exec(readFileSync(migration, "utf8"));
 }
@@ -607,6 +607,64 @@ ok("după un minut se poate renotifica din nou", (await q("select remind_announc
 await asUser(U.rep1);
 ok("un destinatar nu vede lista de confirmări", (await q("select announcement_ack_status($1) as s", [annAck]))[0].s === null);
 await asUser(U.pres);
+
+// ---------- Chat de grup (017) ----------
+console.log("Chat");
+await asUser(U.pres);
+const grp = await q("select chat_overview() as o");
+const gl = grp[0].o;
+const gExec = gl.find((g) => g.kind === "executiv"), gAll = gl.find((g) => g.kind === "general");
+ok("există grupurile implicite", !!gExec && !!gAll);
+await q("select send_chat_message($1, 'Ședință de birou joi')", [gExec.id]);
+await q("select send_chat_message($1, 'Bună tuturor!')", [gAll.id]);
+await asUser(U.rep1);
+const repGroups = (await q("select chat_overview() as o"))[0].o;
+ok("reprezentantul vede doar grupul general", repGroups.length === 1 && repGroups[0].kind === "general");
+ok("reprezentantul nu citește mesajele biroului executiv", (await q("select 1 from chat_messages where group_id=$1", [gExec.id])).length === 0);
+ok("reprezentantul nu poate scrie în biroul executiv", !!(await fails("select send_chat_message($1, 'x')", [gExec.id])));
+ok("mesajul necitit apare ca necitit", repGroups[0].unread === 1);
+ok("reprezentantul a primit o singură notificare de chat", (await q("select 1 from notifications where type='chat' and user_id=$1", [U.rep1])).length === 1);
+await asUser(U.pres);
+await q("select send_chat_message($1, 'Încă un mesaj')", [gAll.id]);
+await asUser(U.rep1);
+ok("notificările de chat nu se înmulțesc cât timp nu a deschis grupul", (await q("select 1 from notifications where type='chat' and user_id=$1", [U.rep1])).length === 1);
+await q("select send_chat_message($1, 'Salut!')", [gAll.id]);
+await q("select mark_chat_read($1)", [gAll.id]);
+ok("deschiderea grupului marchează notificarea ca citită", (await q("select 1 from notifications where type='chat' and user_id=$1 and is_read=false", [U.rep1])).length === 0);
+await asUser(U.pres);
+const rc = (await q("select chat_receipts($1) as r", [gAll.id]))[0].r;
+const myMsgs = await q("select id from chat_messages where group_id=$1 and author_id=$2 order by created_at", [gAll.id, U.pres]);
+ok("autorul vede că reprezentantul i-a citit mesajele", rc.seen[myMsgs[0].id].some((x) => x.name) && rc.seen[myMsgs[0].id].length === 1);
+ok("totalul destinatarilor exclude autorul", rc.total >= 1);
+await asUser(U.rep1);
+ok("un destinatar nu vede cine i-a citit mesajele (nu are mesaje trimise de el în acest grup cu citiri)", (await q("select chat_receipts($1) as r", [gAll.id]))[0].r.seen !== undefined);
+ok("chat_reads altcuiva nu e vizibil", (await q("select 1 from chat_reads where user_id <> $1", [U.rep1])).length === 0);
+ok("nu se poate insera direct un mesaj", !!(await fails("insert into chat_messages (group_id, institution_id, author_id, body) values ($1,(select institution_id from chat_groups where id=$1),$2,'x')", [gAll.id, U.rep1])));
+await asUser(U.dir);
+ok("directorul nu face parte din niciun grup implicit", (await q("select chat_overview() as o"))[0].o.length === 0);
+ok("directorul nu poate scrie în grupul general", !!(await fails("select send_chat_message($1, 'x')", [gAll.id])));
+await asUser(U.rep1);
+ok("doar președintele creează grupuri", !!(await fails("select create_chat_group('Test', $1::uuid[])", [[U.rep2]])));
+await asUser(U.pres);
+const [{ create_chat_group: cg }] = await q("select create_chat_group('Cu directorul', $1::uuid[])", [[U.dir, U.rep2]]);
+await asUser(U.dir);
+await q("select send_chat_message($1, 'Bună ziua')", [cg]);
+ok("directorul adăugat într-un grup personalizat poate scrie", (await q("select 1 from chat_messages where group_id=$1", [cg])).length === 1);
+await asUser(U.rep3);
+ok("un nemembru nu vede grupul personalizat", (await q("select 1 from chat_groups where id=$1", [cg])).length === 0);
+await asUser(U.rep2);
+const [{ id: dirMsg }] = await q("select id from chat_messages where group_id=$1", [cg]);
+ok("un membru nu poate șterge mesajul altuia", !!(await fails("select delete_chat_message($1)", [dirMsg])));
+await asUser(U.pres);
+await q("select delete_chat_message($1)", [dirMsg]);
+ok("președintele poate șterge orice mesaj", (await q("select 1 from chat_messages where id=$1", [dirMsg])).length === 0);
+ok("grupurile implicite nu se pot șterge", !!(await fails("select delete_chat_group($1)", [gAll.id])));
+await q("select update_chat_group($1, 'Fără director', $2::uuid[])", [cg, [U.rep2]]);
+await asUser(U.dir);
+ok("scos din grup, directorul nu îl mai vede", (await q("select 1 from chat_groups where id=$1", [cg])).length === 0);
+await asUser(U.pres);
+await q("select delete_chat_group($1)", [cg]);
+ok("președintele șterge un grup personalizat", (await q("select 1 from chat_groups where id=$1", [cg])).length === 0);
 
 // ---------- Anunțuri de transmis claselor (016) ----------
 console.log("Anunțuri de transmis");

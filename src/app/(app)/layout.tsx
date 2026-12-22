@@ -23,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     !s.isObserver && { href: "/vocea-reprezentantilor", label: "Vocea reprezentanților", icon: "MessageSquareText" },
     { href: "/proiecte", label: "Proiecte și activități", icon: "FolderKanban" },
     !s.isObserver && { href: "/anunturi", label: "Anunțuri", icon: "Megaphone" },
+    { href: "/chat", label: "Chat", icon: "MessageCircle" },
     { href: "/documente", label: "Documente și arhivă", icon: "FileText" },
     s.can("view_statistics") && { href: "/statistici", label: "Statistici", icon: "BarChart3" },
     s.isPresident && { href: "/reprezentanti", label: "Managementul reprezentanților", icon: "ShieldAlert" },
