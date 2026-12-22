@@ -113,7 +113,7 @@ export function ChatComposer({ groupId }: { groupId: string }) {
       <div className="flex items-end gap-2">
         <textarea ref={ref} value={text} rows={1} maxLength={2000} aria-label="Mesaj" placeholder="Scrie un mesaj"
           onChange={(e) => { setText(e.target.value); grow(); }}
-          className="max-h-32 min-h-[2.75rem] flex-1 resize-none rounded-3xl border border-line bg-white px-4 py-2.5 text-base text-ink outline-none focus:border-brand sm:text-sm"
+          className="max-h-32 min-h-[2.75rem] flex-1 resize-none rounded-3xl border border-line bg-white px-4 py-2.5 text-base text-slate-900 caret-slate-900 placeholder:text-slate-500 outline-none focus:border-brand sm:text-sm"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(); } }} />
         <button type="button" onClick={send} disabled={pending || !text.trim()} aria-label="Trimite mesajul"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition disabled:opacity-40"><Send className="h-5 w-5" aria-hidden /></button>
